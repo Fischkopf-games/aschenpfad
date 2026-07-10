@@ -1,0 +1,2009 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Aschenpfad</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Work+Sans:wght@400;500;600;700&display=swap');
+
+:root{
+  --bg:#14100e;
+  --panel:#1f1815;
+  --panel-edge:#332822;
+  --ember:#e0692f;
+  --ember-bright:#ff9354;
+  --bone:#ece3d6;
+  --muted:#8f7c6c;
+  --attack-edge:#c0512f;
+  --skill-edge:#5f7a63;
+  --danger:#c0392b;
+  --shield:#5c7a8a;
+  --gold:#d9b25c;
+  --region-color:#e0692f;
+}
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  min-height:100vh;
+  background:
+    radial-gradient(circle at 50% -10%, rgba(224,105,47,0.10), transparent 60%),
+    var(--bg);
+  color:var(--bone);
+  font-family:'Work Sans', sans-serif;
+  display:flex;
+  align-items:flex-start;
+  justify-content:center;
+  padding:28px 16px 60px;
+}
+.app{ width:100%; max-width:980px; }
+
+h1,h2,h3{ font-family:'Cinzel', serif; margin:0; }
+
+/* ---------- Header / path ---------- */
+.header{ text-align:center; margin-bottom:14px; }
+.header h1{
+  font-size:2.4rem; letter-spacing:2px; color:var(--ember-bright);
+  text-shadow:0 0 24px rgba(224,105,47,0.35);
+}
+.header .sub{ color:var(--muted); font-size:0.85rem; letter-spacing:3px; text-transform:uppercase; margin-top:4px;}
+.header .region-label{ margin-top:10px; font-size:0.8rem; letter-spacing:2px; text-transform:uppercase; color:var(--region-color); font-weight:600;}
+
+.path{ display:flex; align-items:center; justify-content:center; gap:4px; margin:16px 0 8px; flex-wrap:wrap; }
+.path .node{
+  width:28px; height:28px; border-radius:50%;
+  border:2px solid var(--panel-edge);
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; background:var(--panel); color:var(--muted);
+  flex-shrink:0;
+}
+.path .node.guardian{ width:34px; height:34px; font-size:15px; }
+.path .node.done{ background:var(--nc,var(--ember)); border-color:var(--nc,var(--ember-bright)); color:#1a0e08; }
+.path .node.current{ border-color:var(--nc,var(--ember-bright)); color:var(--nc,var(--ember-bright)); box-shadow:0 0 14px rgba(255,147,84,0.5); }
+.path .line{ width:14px; height:2px; background:var(--panel-edge); }
+.path .line.done{ background:var(--ember); }
+
+/* ---------- Panels ---------- */
+.panel{
+  background:var(--panel); border:1px solid var(--panel-edge); border-radius:10px;
+  padding:22px; margin-bottom:16px;
+  border-top:3px solid var(--region-color);
+}
+
+/* ---------- Combat top ---------- */
+.combat-top{ display:flex; justify-content:space-between; gap:20px; margin-bottom:14px; }
+.combatant{ flex:1; text-align:center; }
+.combatant .name{ font-family:'Cinzel',serif; font-size:1.1rem; color:var(--bone); margin-bottom:6px;}
+.hpbar{ height:16px; border-radius:8px; background:#000; border:1px solid var(--panel-edge); overflow:hidden; position:relative; }
+.hpbar .fill{ height:100%; background:linear-gradient(90deg,#7a2015,var(--danger)); transition:width .35s ease; }
+.combatant.player .hpbar .fill{ background:linear-gradient(90deg,#3c6b52,#5f9c78); }
+.hpnum{ font-size:0.78rem; color:var(--muted); margin-top:4px; }
+.badges{ display:flex; gap:6px; justify-content:center; margin-top:6px; min-height:22px; flex-wrap:wrap;}
+.badge{ font-size:0.72rem; padding:2px 8px; border-radius:12px; border:1px solid var(--panel-edge); color:var(--bone); }
+.badge.block{ border-color:var(--shield); color:var(--shield); }
+.badge.vuln{ border-color:var(--danger); color:#e07a6f; }
+
+.intent{ font-size:0.8rem; color:var(--ember-bright); margin-top:6px; min-height:18px; }
+
+/* ---------- Hand / cards ---------- */
+.energy-row{ display:flex; justify-content:space-between; align-items:center; margin:10px 0 12px; }
+.energy{ font-family:'Cinzel',serif; font-size:1.1rem; color:var(--ember-bright); }
+.piles{ font-size:0.78rem; color:var(--muted); display:flex; gap:14px; }
+
+.hand{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; min-height:190px; align-items:flex-end; padding:6px 0; }
+
+.card{
+  width:118px; min-height:168px; border-radius:10px; padding:10px 8px;
+  background:linear-gradient(160deg,#241a15,#1a1310);
+  border:1px solid var(--panel-edge);
+  display:flex; flex-direction:column; cursor:pointer;
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  position:relative; user-select:none;
+}
+.card:hover{ transform:translateY(-8px); border-color:var(--ember-bright); box-shadow:0 10px 22px rgba(0,0,0,0.5); }
+.card.attack{ border-top:3px solid var(--cardcolor, var(--attack-edge)); }
+.card.skill{ border-top:3px solid var(--cardcolor, var(--skill-edge)); }
+.card.upgrade{ border-top:3px solid var(--gold); }
+.card.special{ box-shadow:0 0 0 1px var(--gold) inset; }
+.card .cost{
+  position:absolute; top:6px; left:6px; width:22px; height:22px; border-radius:50%;
+  background:var(--ember); color:#1a0e08; font-weight:700; font-size:0.8rem;
+  display:flex; align-items:center; justify-content:center;
+}
+.card .lvl{
+  position:absolute; top:6px; right:6px; font-size:0.64rem; padding:2px 6px; border-radius:8px;
+  background:rgba(0,0,0,0.4); color:var(--gold); border:1px solid var(--gold); font-weight:600;
+}
+.card .cname{ font-family:'Cinzel',serif; font-size:0.85rem; text-align:center; margin:22px 0 8px; line-height:1.15; }
+.card .cdesc{ font-size:0.72rem; color:var(--muted); text-align:center; flex:1; }
+.card .region-tag{ font-size:0.6rem; text-transform:uppercase; letter-spacing:1px; text-align:center; color:var(--cardcolor,var(--muted)); margin-top:4px;}
+.card.disabled{ opacity:0.35; cursor:not-allowed; }
+.card.disabled:hover{ transform:none; box-shadow:none; border-color:var(--panel-edge); }
+.card .newtag{
+  position:absolute; top:-9px; left:50%; transform:translateX(-50%);
+  font-size:0.6rem; font-weight:700; letter-spacing:0.5px; padding:2px 9px; border-radius:8px;
+  white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.45); z-index:2;
+}
+.card .newtag.gold{ background:var(--gold); color:#1a0e08; }
+.card .newtag.blue{ background:#4f9bdb; color:#0a1520; }
+
+.actions-row{ display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap; }
+
+button{
+  font-family:'Cinzel',serif; letter-spacing:1px; font-size:0.85rem;
+  background:var(--ember); color:#1a0e08; border:none; border-radius:6px;
+  padding:10px 22px; cursor:pointer; font-weight:700;
+  transition:background .15s ease, transform .1s ease;
+}
+button:hover{ background:var(--ember-bright); transform:translateY(-1px); }
+button.ghost{ background:transparent; color:var(--muted); border:1px solid var(--panel-edge); }
+button.ghost:hover{ color:var(--bone); border-color:var(--ember-bright); background:transparent; }
+button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
+
+.log{
+  font-size:0.78rem; color:var(--muted); text-align:center; min-height:18px; margin-top:10px;
+  font-style:italic;
+}
+
+/* ---------- Reward / start / end screens ---------- */
+.center-screen{ text-align:center; padding:20px 10px; }
+.center-screen p{ color:var(--muted); max-width:560px; margin:10px auto 22px; line-height:1.6; font-size:0.92rem;}
+.reward-cards{ display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin:20px 0; }
+
+.deck-overlay{
+  position:fixed; inset:0; background:rgba(10,7,6,0.85); display:flex; align-items:center; justify-content:center;
+  z-index:50; padding:20px;
+}
+.deck-list{
+  background:var(--panel); border:1px solid var(--panel-edge); border-radius:12px; padding:24px;
+  max-width:680px; width:100%; max-height:80vh; overflow-y:auto;
+}
+.deck-list .grid{ display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top:14px; }
+
+.upgrade-row{
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  background:#241a15; border:1px solid var(--panel-edge); border-radius:8px;
+  padding:10px 16px; margin-bottom:10px; text-align:left;
+}
+.upgrade-row .info{ flex:1; }
+.upgrade-row .info .n{ font-family:'Cinzel',serif; font-size:0.95rem; }
+.upgrade-row .info .l{ font-size:0.75rem; color:var(--muted); margin-top:2px; }
+.upgrade-row button{ padding:8px 16px; font-size:0.75rem; }
+.upgrade-row.maxed .info .n{ color:var(--muted); }
+
+.hidden{ display:none !important; }
+
+/* ============ ONLINE-MODUS ============ */
+.online-code{ font-family:'Cinzel',serif; font-size:2.2rem; letter-spacing:6px; color:var(--gold); text-align:center; margin:18px 0; }
+.online-input{ background:var(--panel-bg); border:1px solid var(--panel-edge); color:var(--bone); font-family:'Cinzel',serif; font-size:1.4rem; letter-spacing:5px; text-align:center; text-transform:uppercase; padding:10px 14px; border-radius:8px; width:180px; }
+.online-status{ text-align:center; color:var(--muted); font-size:0.9rem; margin-top:10px; min-height:1.4em; }
+.deck-picker-grid{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; max-width:900px; margin:0 auto; max-height:340px; overflow-y:auto; padding:6px; }
+.deck-picker-grid .card{ transform:scale(0.82); margin:-14px; cursor:pointer; }
+.deck-picker-selected{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:700px; margin:16px auto 0; min-height:2em; }
+.deck-picker-selected .chip{ background:var(--panel-bg); border:1px solid var(--panel-edge); border-radius:20px; padding:5px 12px; font-size:0.75rem; display:flex; align-items:center; gap:6px; }
+.deck-picker-selected .chip button{ padding:0 6px; font-size:0.7rem; background:transparent; border:none; color:var(--muted); cursor:pointer; }
+.online-vs-row{ display:flex; justify-content:space-between; align-items:center; max-width:640px; margin:0 auto 14px; font-family:'Cinzel',serif; }
+.online-rounds{ text-align:center; color:var(--gold); font-size:0.85rem; letter-spacing:1px; margin-bottom:8px; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1>ASCHENPFAD</h1>
+    <div class="sub">ein Deckbau-Streifzug</div>
+    <div class="region-label" id="regionLabel"></div>
+  </div>
+
+  <div id="pathBar" class="path"></div>
+
+  <!-- HAUPTMENÜ -->
+  <div id="menuScreen" class="panel center-screen">
+    <h2>Aschenpfad</h2>
+    <p>Vor Zeiten erlosch das große Feuer, das einst Feuer, Wasser, Luft und Boden im Gleichgewicht hielt, und eine dünne Schicht Asche legte sich seither über das ganze Land. Ein namenloser Wanderer trägt die letzte lebendige Glut in einem schmalen Kartendeck bei sich und zieht durch die vier Regionen, um sie vor dem endgültigen Erlöschen zu bewahren — doch schließt sich der Pfad einmal, erwacht die Asche aufs Neue, härter und hungriger als zuvor. Nur wer im Kampf besteht, kann seine Karten stärken und bis Stufe III erstarken lassen, um dem nächsten, schwereren Durchlauf zu trotzen.</p>
+    <button id="menuPlayBtn" onclick="handlePlayClick()">Spielen</button>
+    <div class="actions-row">
+      <button class="ghost" onclick="openOnlineLobby()">Online Spielen</button>
+      <button class="ghost" onclick="openHighscore()">Highscore</button>
+      <button class="ghost" onclick="openAlbum()">Album</button>
+      <button class="ghost" onclick="openTypeChart()">Effektivität</button>
+    </div>
+  </div>
+
+  <!-- EFFEKTIVITÄTS-TABELLE -->
+  <div id="typeChartScreen" class="panel center-screen hidden">
+    <h2>Elementar-Wirksamkeit</h2>
+    <p>Der Pfeil zeigt, wer gegen wen am meisten Schaden macht.</p>
+    <div id="typeChartList" style="max-width:420px; margin:0 auto;"></div>
+    <button class="ghost" onclick="closeSubMenu('typeChartScreen')" style="margin-top:20px;">Zurück zum Menü</button>
+  </div>
+
+  <!-- HIGHSCORE -->
+  <div id="highscoreScreen" class="panel center-screen hidden">
+    <h2>Bestwert</h2>
+    <p id="highscoreText"></p>
+    <button class="ghost" onclick="closeSubMenu('highscoreScreen')">Zurück zum Menü</button>
+  </div>
+
+  <!-- ALBUM -->
+  <div id="albumScreen" class="panel center-screen hidden">
+    <h2>Kartenalbum</h2>
+    <p id="albumSummary"></p>
+    <div id="albumGrid" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:14px;"></div>
+    <button class="ghost" onclick="closeSubMenu('albumScreen')" style="margin-top:20px;">Zurück zum Menü</button>
+  </div>
+
+  <!-- ONLINE: LOBBY (Marsch erstellen / beitreten) -->
+  <div id="onlineLobbyScreen" class="panel center-screen hidden">
+    <h2>Online Spielen</h2>
+    <div id="onlineLobbyChoice">
+      <p>Verbinde dich mit jemandem im selben WLAN zu einem Marsch über 3 Runden. Jeder wählt vorher 9 Karten (ohne Boss-Karten).</p>
+      <div class="actions-row">
+        <button onclick="onlineCreateMatch()">Marsch erstellen</button>
+        <button onclick="onlineShowJoin()">Beitreten</button>
+      </div>
+    </div>
+
+    <div id="onlineCreatePane" class="hidden">
+      <p>Gib diesen Code deinem Gegner:</p>
+      <div class="online-code" id="onlineHostCode">----</div>
+      <p class="online-status" id="onlineCreateStatus">Verbindung wird vorbereitet…</p>
+    </div>
+
+    <div id="onlineJoinPane" class="hidden">
+      <p>Code deines Gegners eingeben:</p>
+      <div style="text-align:center;">
+        <input id="onlineJoinInput" class="online-input" maxlength="4" placeholder="ABCD">
+      </div>
+      <div class="actions-row" style="margin-top:14px;">
+        <button onclick="onlineJoinMatch()">Verbinden</button>
+      </div>
+      <p class="online-status" id="onlineJoinStatus"></p>
+    </div>
+
+    <button class="ghost" onclick="onlineCancelToMenu()" style="margin-top:20px;">Zurück zum Menü</button>
+  </div>
+
+  <!-- ONLINE: DECK-AUSWAHL -->
+  <div id="onlineDeckScreen" class="panel hidden">
+    <h2>Wähle 9 Karten für den Marsch</h2>
+    <p class="online-status" id="onlineDeckCounter">0 / 9 gewählt</p>
+    <div class="deck-picker-grid" id="onlineDeckGrid"></div>
+    <div class="deck-picker-selected" id="onlineDeckSelected"></div>
+    <div class="actions-row" style="margin-top:16px;">
+      <button id="onlineDeckReadyBtn" onclick="onlineConfirmDeck()" disabled>Bereit</button>
+    </div>
+    <p class="online-status" id="onlineDeckStatus"></p>
+  </div>
+
+  <!-- ONLINE: KAMPF -->
+  <div id="onlineCombatScreen" class="panel hidden">
+    <div class="online-rounds" id="onlineRoundsInfo"></div>
+    <div class="combat-top">
+      <div class="combatant player">
+        <div class="name">Du</div>
+        <div class="hpbar"><div class="fill" id="oMyHpFill"></div></div>
+        <div class="hpnum" id="oMyHpNum"></div>
+        <div class="badges" id="oMyBadges"></div>
+      </div>
+      <div class="combatant enemy">
+        <div class="name" id="oOppName">Gegner</div>
+        <div class="hpbar"><div class="fill" id="oOppHpFill"></div></div>
+        <div class="hpnum" id="oOppHpNum"></div>
+        <div class="badges" id="oOppBadges"></div>
+        <div class="intent" id="oTurnIndicator"></div>
+      </div>
+    </div>
+
+    <div class="energy-row">
+      <div class="energy">⚡ <span id="oEnergyNum"></span> / <span id="oEnergyMax"></span></div>
+      <div class="piles">
+        <span>Nachziehstapel: <span id="oDrawCount"></span></span>
+        <span>Ablage: <span id="oDiscardCount"></span></span>
+      </div>
+    </div>
+
+    <div class="hand" id="oHand"></div>
+
+    <div class="actions-row">
+      <button id="oEndTurnBtn" onclick="onlineEndTurn()">Zug beenden</button>
+      <button class="ghost" onclick="onlineLeaveMatch()">Marsch verlassen</button>
+    </div>
+    <div class="log" id="oLog"></div>
+  </div>
+
+  <!-- ONLINE: RUNDEN-/MATCH-ENDE -->
+  <div id="onlineRoundEndScreen" class="panel center-screen hidden">
+    <h2 id="onlineRoundEndTitle">Runde vorbei</h2>
+    <p id="onlineRoundEndText"></p>
+    <button id="onlineRoundEndBtn" onclick="onlineContinueAfterRound()">Weiter</button>
+  </div>
+
+  <!-- COMBAT SCREEN -->
+  <div id="combatScreen" class="panel hidden">
+    <div class="combat-top">
+      <div class="combatant player">
+        <div class="name">Wanderer</div>
+        <div class="hpbar"><div class="fill" id="playerHpFill"></div></div>
+        <div class="hpnum" id="playerHpNum"></div>
+        <div class="badges" id="playerBadges"></div>
+      </div>
+      <div class="combatant enemy">
+        <div class="name" id="enemyName"></div>
+        <div class="hpbar"><div class="fill" id="enemyHpFill"></div></div>
+        <div class="hpnum" id="enemyHpNum"></div>
+        <div class="badges" id="enemyBadges"></div>
+        <div class="intent" id="enemyIntent"></div>
+      </div>
+    </div>
+
+    <div class="energy-row">
+      <div class="energy">⚡ <span id="energyNum"></span> / <span id="energyMax"></span></div>
+      <div class="piles">
+        <span>Nachziehstapel: <span id="drawCount"></span></span>
+        <span>Ablage: <span id="discardCount"></span></span>
+      </div>
+    </div>
+
+    <div class="hand" id="hand"></div>
+
+    <div class="actions-row">
+      <button id="endTurnBtn" onclick="endPlayerTurn()">Zug beenden</button>
+      <button class="ghost" onclick="openDeck()">Deck ansehen</button>
+      <button class="ghost" onclick="goToMenu()">Menü</button>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <!-- REWARD SCREEN -->
+  <div id="rewardScreen" class="panel center-screen hidden">
+    <h2>Der Sieg glüht nach</h2>
+    <p>Wähle eine neue Karte oder verstärke eine vorhandene um eine Stufe.</p>
+    <div class="reward-cards" id="rewardCards"></div>
+    <button class="ghost" onclick="skipReward()">Nichts wählen</button>
+  </div>
+
+  <!-- UPGRADE PICK SCREEN -->
+  <div id="upgradeScreen" class="panel center-screen hidden">
+    <h2>Welche Karte soll erstarken?</h2>
+    <p>Jede Karte kann bis Stufe III erstarken und wird dabei spürbar stärker.</p>
+    <div id="upgradeList" style="max-width:420px; margin:0 auto;"></div>
+    <button class="ghost" onclick="cancelUpgrade()">Zurück</button>
+  </div>
+
+  <!-- HÄNDLER SCREEN -->
+  <div id="merchantScreen" class="panel center-screen hidden">
+    <h2>Der Fahrende Händler</h2>
+    <p>Er führt nur gewöhnliche Karten. Kaufe sie für Gold oder tausche eine Elementen-Karte aus deinem Deck gegen eine gewöhnliche Karte ein.</p>
+    <div style="font-family:'Cinzel',serif; color:var(--gold); font-size:1.3rem; margin-bottom:16px;">Gold: <span id="merchantGold"></span></div>
+
+    <h3 style="font-size:0.95rem; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin-bottom:10px;">Kaufen (10 Gold)</h3>
+    <div class="reward-cards" id="merchantBuyList"></div>
+
+    <h3 style="font-size:0.95rem; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:22px 0 10px;">Tauschen (1 Elementen-Karte)</h3>
+    <div id="merchantTradeList" style="max-width:480px; margin:0 auto;"></div>
+
+    <button style="margin-top:20px;" onclick="closeMerchant()">Weiterziehen</button>
+  </div>
+
+  <!-- END SCREEN -->
+  <div id="loseScreen" class="panel center-screen hidden">
+    <h2>Die Glut erlischt</h2>
+    <p>Der Wanderer sinkt zurück, ein weiterer Schatten unter vielen.</p>
+    <p id="finalStats" style="font-family:'Cinzel',serif; color:var(--ember-bright);"></p>
+    <button onclick="returnToMenuAfterDefeat()">Zurück zum Menü</button>
+  </div>
+
+</div>
+
+<!-- Deck overlay -->
+<div id="deckOverlay" class="deck-overlay hidden" onclick="if(event.target===this) closeDeck()">
+  <div class="deck-list">
+    <h3 style="text-align:center;">Dein Deck (<span id="deckCount"></span> Karten)</h3>
+    <div class="grid" id="deckGrid"></div>
+    <div style="text-align:center; margin-top:18px;"><button class="ghost" onclick="closeDeck()">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Karten-Detail overlay (Album: Stufenverlauf) -->
+<div id="cardDetailOverlay" class="deck-overlay hidden" onclick="if(event.target===this) closeCardDetail()">
+  <div class="deck-list">
+    <h3 style="text-align:center;" id="cardDetailTitle"></h3>
+    <p style="text-align:center; color:var(--muted); font-size:0.85rem; margin-top:6px;">Entwicklung dieser Karte über die bisher erreichten Stufen</p>
+    <div class="grid" id="cardDetailGrid"></div>
+    <div style="text-align:center; margin-top:18px;"><button class="ghost" onclick="closeCardDetail()">Schließen</button></div>
+  </div>
+</div>
+
+<!-- Verstecktes Cheat-Feld: kleiner, unauffälliger Punkt unten rechts -->
+<div style="position:fixed; bottom:12px; right:12px; z-index:200; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+  <div id="cheatBox" class="hidden" style="background:var(--panel); border:1px solid var(--panel-edge); border-radius:8px; padding:8px; box-shadow:0 6px 16px rgba(0,0,0,0.5); display:flex; flex-direction:column; gap:6px; width:170px;">
+    <div style="display:flex; gap:6px;">
+      <input id="cheatInput" type="text" placeholder="Befehl"
+        style="width:100%; background:#241a15; border:1px solid var(--panel-edge); border-radius:4px; color:var(--bone); padding:6px 8px; font-family:'Work Sans',sans-serif; font-size:0.72rem;"
+        onkeydown="if(event.key==='Enter') submitCheat()">
+      <button class="ghost" style="padding:6px 10px; font-size:0.68rem;" onclick="submitCheat()">OK</button>
+    </div>
+    <div id="cheatFeedback" style="font-size:0.66rem; color:var(--muted); min-height:14px;"></div>
+  </div>
+  <button onclick="toggleCheatBox()" title=""
+    style="width:10px; height:10px; padding:0; border-radius:50%; background:var(--panel-edge); border:none; opacity:0.4; cursor:pointer;"
+    onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.4"></button>
+</div>
+
+<script>
+/* ============ REGIONS ============ */
+const REGIONS = [
+  { key:'feuer',  name:'Feuerregion',  color:'#c0512f', icon:'🔥',
+    cards:['brandklinge','feuersturm','glutstoss','funkenregen','aschehauch','selbstentzuendung','lohekonzentration','feuerbastion'],
+    enemies:[ {name:'Verkohlter Wolf', maxHp:22, attacks:[6,6,9]}, {name:'Aschespäher', maxHp:26, attacks:[5,5,5,11]} ],
+    guardian:{ name:'Flammenwächter', maxHp:42, attacks:[9,9,14,6] } },
+  { key:'wasser', name:'Wasserregion', color:'#3d7a9c', icon:'💧',
+    cards:['flutschild','gezeitenschlag','wellenschlag','sturzflut','nebelschutz','tiefenruhe','stroemungsfokus','gezeitenwand'],
+    enemies:[ {name:'Nebelschleicher', maxHp:28, attacks:[6,6,10]}, {name:'Tiefenaal', maxHp:30, attacks:[7,7,7]} ],
+    guardian:{ name:'Flutgeist', maxHp:48, attacks:[10,10,15,7] } },
+  { key:'luft',   name:'Luftregion',   color:'#8fa3ad', icon:'🌪',
+    cards:['windstoss','sturmklinge','windschnitt','wirbelsturm','federleicht','sturmheilung','klarergeist','boeenschild'],
+    enemies:[ {name:'Windklinge', maxHp:26, attacks:[8,8,8]}, {name:'Wolkenspinne', maxHp:32, attacks:[6,6,6,13]} ],
+    guardian:{ name:'Sturmschatten', maxHp:52, attacks:[11,11,16,8] } },
+  { key:'boden',  name:'Bodenregion',  color:'#6a7a4f', icon:'⛰',
+    cards:['erdstoss','steinhaut','felsschlag','gesteinshagel','wurzelschutz','zaeheshaut','standfestigkeit','bergfeste'],
+    enemies:[ {name:'Rußgolem', maxHp:36, attacks:[10,10,5]}, {name:'Wurzelwächter', maxHp:38, attacks:[9,9,9]} ],
+    guardian:{ name:'Der Steinerne Kern', maxHp:70, attacks:[13,13,18,9] } },
+];
+
+/* ============ ELEMENTAR-EFFEKTIVITÄT ============ */
+// Zyklus: Wasser > Boden > Luft > Feuer > Wasser. Neutral (generische Karten) trifft alle etwas stärker, aber schwächer als ein echter Vorteil.
+const TYPE_ADVANTAGE = { wasser:'boden', boden:'luft', luft:'feuer', feuer:'wasser' };
+const NEUTRAL_MULTIPLIER = 1.15;
+const ADVANTAGE_MULTIPLIER = 1.5;
+
+function getEffectivenessMultiplier(attackerType, defenderType){
+  if(!attackerType) return NEUTRAL_MULTIPLIER; // Neutral: gegen alle etwas effektiv, aber nicht so stark wie ein echter Vorteil
+  if(TYPE_ADVANTAGE[attackerType] === defenderType) return ADVANTAGE_MULTIPLIER;
+  return 1.0;
+}
+
+/* ============ CARD LIBRARY (Werte pro Stufe: [Lv1, Lv2, Lv3]) ============ */
+const CARD_LIBRARY = {
+  // generisch
+  strike:    { name:'Klingenhieb',   type:'attack', cost:1, dmg:[6,9,12] },
+  defend:    { name:'Deckung',       type:'skill',  cost:1, block:[5,8,11] },
+  bash:      { name:'Funkenschlag',  type:'attack', cost:2, dmg:[8,12,16], vuln:[2,3,4] },
+  twin:      { name:'Doppelhieb',    type:'attack', cost:1, dmgEach:[4,6,8], hits:2 },
+  quickstep: { name:'Schnellschritt',type:'skill',  cost:1, block:[3,5,7], draw:[1,1,2] },
+  focus:     { name:'Sammlung',      type:'skill',  cost:1, energy:[2,2,3] },
+  cleave:    { name:'Wutstoß',       type:'attack', cost:2, dmg:[14,19,24] },
+  drain:     { name:'Ascheklaue',    type:'attack', cost:1, dmg:[5,7,9], heal:[5,7,9] },
+  ironskin:  { name:'Eisenhaut',     type:'skill',  cost:2, block:[9,13,17] },
+  // Feuer
+  brandklinge: { name:'Brandklinge', type:'attack', cost:1, dmg:[7,10,14], region:'feuer' },
+  feuersturm:  { name:'Feuersturm',  type:'attack', cost:2, dmg:[10,14,18], vuln:[1,2,3], region:'feuer' },
+  glutstoss:        { name:'Glutstoß',        type:'attack', cost:1, dmg:[6,9,12], region:'feuer' },
+  funkenregen:      { name:'Funkenregen',      type:'attack', cost:2, dmgEach:[5,7,9], hits:2, region:'feuer' },
+  aschehauch:       { name:'Aschehauch',       type:'skill',  cost:1, block:[4,6,8], region:'feuer' },
+  selbstentzuendung:{ name:'Selbstentzündung', type:'attack', cost:1, dmg:[6,8,10], heal:[3,5,7], region:'feuer' },
+  lohekonzentration:{ name:'Lohekonzentration',type:'skill',  cost:1, energy:[1,1,2], region:'feuer' },
+  feuerbastion:     { name:'Feuerbastion',     type:'skill',  cost:2, block:[9,12,15], region:'feuer' },
+  // Wasser
+  flutschild:      { name:'Flutschild',      type:'skill',  cost:1, block:[6,9,12], region:'wasser' },
+  gezeitenschlag:  { name:'Gezeitenschlag',  type:'attack', cost:1, dmg:[4,6,8], heal:[4,6,8], region:'wasser' },
+  wellenschlag:    { name:'Wellenschlag',    type:'attack', cost:1, dmg:[5,7,9], region:'wasser' },
+  sturzflut:       { name:'Sturzflut',       type:'attack', cost:2, dmgEach:[4,6,8], hits:2, region:'wasser' },
+  nebelschutz:     { name:'Nebelschutz',     type:'skill',  cost:1, block:[5,7,9], region:'wasser' },
+  tiefenruhe:      { name:'Tiefenruhe',      type:'skill',  cost:1, heal:[5,7,9], region:'wasser' },
+  stroemungsfokus: { name:'Strömungsfokus',  type:'skill',  cost:1, draw:[1,1,2], region:'wasser' },
+  gezeitenwand:    { name:'Gezeitenwand',    type:'skill',  cost:2, block:[9,12,15], region:'wasser' },
+  // Luft
+  windstoss:   { name:'Windstoß',   type:'skill',  cost:1, draw:[2,2,3], region:'luft' },
+  sturmklinge: { name:'Sturmklinge',type:'attack', cost:1, dmg:[5,7,9], draw:[0,1,1], region:'luft' },
+  windschnitt: { name:'Windschnitt', type:'attack', cost:1, dmg:[5,7,9], region:'luft' },
+  wirbelsturm: { name:'Wirbelsturm', type:'attack', cost:2, dmgEach:[4,6,8], hits:2, region:'luft' },
+  federleicht: { name:'Federleicht', type:'skill',  cost:1, block:[3,5,7], draw:[1,1,1], region:'luft' },
+  sturmheilung:{ name:'Sturmheilung',type:'attack', cost:1, dmg:[4,6,8], heal:[3,5,7], region:'luft' },
+  klarergeist: { name:'Klarer Geist',type:'skill',  cost:1, energy:[1,1,2], region:'luft' },
+  boeenschild: { name:'Böenschild',  type:'skill',  cost:2, block:[9,12,15], region:'luft' },
+  // Boden
+  steinhaut: { name:'Steinhaut', type:'skill',  cost:2, block:[10,14,18], region:'boden' },
+  erdstoss:  { name:'Erdstoß',   type:'attack', cost:1, dmg:[5,7,9], block:[3,5,7], region:'boden' },
+  felsschlag:      { name:'Felsschlag',      type:'attack', cost:1, dmg:[6,9,12], region:'boden' },
+  gesteinshagel:   { name:'Gesteinshagel',   type:'attack', cost:2, dmgEach:[5,7,9], hits:2, region:'boden' },
+  wurzelschutz:    { name:'Wurzelschutz',    type:'skill',  cost:1, block:[5,7,9], region:'boden' },
+  zaeheshaut:      { name:'Zähe Haut',       type:'attack', cost:1, dmg:[5,7,9], heal:[3,5,7], region:'boden' },
+  standfestigkeit: { name:'Standfestigkeit', type:'skill',  cost:1, energy:[1,1,2], region:'boden' },
+  bergfeste:       { name:'Bergfeste',       type:'skill',  cost:2, block:[9,12,15], region:'boden' },
+  // Seltene Karten - nur von Wächtern/Bossen
+  vulkanhieb: { name:'Vulkanhieb', type:'attack', cost:2, dmg:[17,22,27], vuln:[1,2,2], special:true },
+  sturmhieb:  { name:'Sturmhieb',  type:'attack', cost:2, dmgEach:[6,8,10], hits:2, special:true },
+  bollwerk:   { name:'Bollwerk',   type:'skill',  cost:2, block:[13,17,21], special:true },
+  gezeitenwall:{ name:'Gezeitenwall', type:'skill', cost:2, block:[10,13,16], heal:[4,6,null], healPercent:[null,null,0.5], special:true },
+  weltenschlag:{ name:['Seifenblase','Seifenblase','Weltenschlag'], type:'attack', cost:3, dmg:[0,10,100], block:[5,10,100], special:true },
+};
+const GENERIC_POOL = ['strike','defend','bash','twin','quickstep','focus','cleave','drain','ironskin'];
+const SPECIAL_POOL = ['vulkanhieb','sturmhieb','bollwerk','gezeitenwall','weltenschlag'];
+
+// kleineres Startdeck
+const STARTER_DECK_IDS = ['strike','strike','defend','defend','bash'];
+
+/* ============ STATE ============ */
+let state = null;
+let deckIdCounter = 0;
+let bestScore = 0;
+let album = {}; // cardId -> höchste je gefundene/erreichte Stufe
+
+/* ---- Speicher-Hilfsschicht: nutzt window.storage (Claude-Artefakt), fällt sonst auf localStorage zurück (eigenständiger Browser) ---- */
+async function storageGet(key){
+  if(typeof window !== 'undefined' && window.storage){
+    try{ return await window.storage.get(key, false); }catch(e){ /* nicht gefunden oder Fehler */ }
+    return null;
+  }
+  try{
+    const raw = localStorage.getItem(key);
+    return raw != null ? { key, value: raw, shared:false } : null;
+  }catch(e){ return null; }
+}
+async function storageSet(key, value){
+  if(typeof window !== 'undefined' && window.storage){
+    try{ return await window.storage.set(key, value, false); }catch(e){ return null; }
+  }
+  try{ localStorage.setItem(key, value); return { key, value, shared:false }; }catch(e){ return null; }
+}
+async function storageDelete(key){
+  if(typeof window !== 'undefined' && window.storage){
+    try{ return await window.storage.delete(key, false); }catch(e){ return null; }
+  }
+  try{ localStorage.removeItem(key); return { key, deleted:true, shared:false }; }catch(e){ return null; }
+}
+
+/* ---- Persistente Speicherung (Highscore, Album & laufender Spielstand) ---- */
+async function loadPersisted(){
+  try{
+    const hs = await storageGet('aschenpfad_highscore');
+    if(hs && hs.value){ const parsed = JSON.parse(hs.value); bestScore = parsed.bestScore || 0; }
+  }catch(e){ /* noch kein Highscore gespeichert */ }
+  try{
+    const alb = await storageGet('aschenpfad_album');
+    if(alb && alb.value) album = JSON.parse(alb.value) || {};
+  }catch(e){ /* noch kein Album gespeichert */ }
+  try{
+    const run = await storageGet('aschenpfad_run');
+    if(run && run.value){
+      const parsed = JSON.parse(run.value);
+      if(parsed && parsed.state && parsed.state.playerHp > 0){
+        state = parsed.state;
+        deckIdCounter = parsed.deckIdCounter || 0;
+      }
+    }
+  }catch(e){ /* noch kein laufender Spielstand gespeichert */ }
+  updateMenuPlayLabel();
+}
+async function saveHighscore(){
+  try{ await storageSet('aschenpfad_highscore', JSON.stringify({ bestScore })); }catch(e){}
+}
+async function saveAlbum(){
+  try{ await storageSet('aschenpfad_album', JSON.stringify(album)); }catch(e){}
+}
+// Speichert den kompletten laufenden Spielstand, damit er nach Schließen des Tabs erhalten bleibt
+async function saveRunState(){
+  try{
+    if(state && state.playerHp > 0){
+      await storageSet('aschenpfad_run', JSON.stringify({ state, deckIdCounter }));
+    } else {
+      await storageDelete('aschenpfad_run');
+    }
+  }catch(e){ /* Speichern fehlgeschlagen, wird beim nächsten Versuch erneut probiert */ }
+}
+async function clearRunState(){
+  try{ await storageDelete('aschenpfad_run'); }catch(e){ /* war schon leer */ }
+}
+function registerCard(id, level){
+  if(!album[id] || album[id] < level){
+    album[id] = level;
+    saveAlbum();
+  }
+}
+function updateHighscoreIfNeeded(){
+  const score = state ? state.totalWins : 0;
+  if(score > bestScore){
+    bestScore = score;
+    saveHighscore();
+  }
+}
+
+function newRun(){
+  const deck = STARTER_DECK_IDS.map(id=>({ id, level:1, key: 'd'+(deckIdCounter++) }));
+  deck.forEach(entry=> registerCard(entry.id, entry.level));
+  return {
+    playerMaxHp:70, playerHp:70,
+    deck,
+    loop:0,
+    totalWins:0,
+    gold:0,
+    nodes: buildNodes(0),
+    nodeIndex:0,
+    combat:null,
+    pendingUpgrade:null,
+  };
+}
+
+// Endlosmodus: jeder komplette Durchlauf (loop) skaliert Gegner leicht hoch
+function buildNodes(loop){
+  const mult = 1 + loop*0.15;
+  const nodes = [];
+  REGIONS.forEach((region, ri)=>{
+    region.enemies.forEach(e=> nodes.push({
+      ...e,
+      maxHp: Math.round(e.maxHp*mult),
+      attacks: e.attacks.map(a=>Math.round(a*mult)),
+      regionIndex:ri, guardian:false
+    }));
+    nodes.push({
+      ...region.guardian,
+      maxHp: Math.round(region.guardian.maxHp*mult),
+      attacks: region.guardian.attacks.map(a=>Math.round(a*mult)),
+      regionIndex:ri, guardian:true
+    });
+  });
+  return nodes;
+}
+
+function currentRegion(){ return REGIONS[state.nodes[state.nodeIndex].regionIndex]; }
+
+function startRun(){
+  state = newRun();
+  document.getElementById('menuScreen').classList.add('hidden');
+  applyRegionTheme();
+  renderPath();
+  startCombat();
+  saveRunState();
+}
+
+/* ============ MENÜ-NAVIGATION ============ */
+function handlePlayClick(){
+  if(state && state.combat && state.playerHp > 0){
+    // laufende Fahrt fortsetzen
+    document.getElementById('menuScreen').classList.add('hidden');
+    document.getElementById('combatScreen').classList.remove('hidden');
+    applyRegionTheme();
+    renderPath();
+    render();
+  } else {
+    startRun();
+  }
+}
+
+function goToMenu(){
+  document.getElementById('combatScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+  updateMenuPlayLabel();
+}
+
+function updateMenuPlayLabel(){
+  const btn = document.getElementById('menuPlayBtn');
+  if(!btn) return;
+  btn.textContent = (state && state.combat && state.playerHp > 0) ? 'Weiterspielen' : 'Spielen';
+}
+
+function returnToMenuAfterDefeat(){
+  updateHighscoreIfNeeded();
+  state = null;
+  clearRunState();
+  document.getElementById('loseScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+  updateMenuPlayLabel();
+}
+
+function openHighscore(){
+  document.getElementById('highscoreText').textContent = bestScore > 0
+    ? `Bislang am weitesten geschafft: ${bestScore} besiegte Gegner in einer Fahrt.`
+    : 'Noch kein Bestwert – stelle dich der Glut!';
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('highscoreScreen').classList.remove('hidden');
+}
+
+function renderAlbum(){
+  const grid = document.getElementById('albumGrid');
+  grid.innerHTML = '';
+  const ids = Object.keys(CARD_LIBRARY);
+  const discoveredIds = ids.filter(id=>album[id]);
+  document.getElementById('albumSummary').textContent = `${discoveredIds.length} von ${ids.length} Karten entdeckt`;
+  if(discoveredIds.length === 0){
+    grid.innerHTML = '<p style="color:var(--muted);">Noch keine Karten gefunden. Beginne deinen ersten Pfad!</p>';
+    return;
+  }
+
+  const regionColorOf = key => (REGIONS.find(r=>r.key===key) || {}).color;
+  const categories = [
+    { label:'Normal',    color:'var(--bone)',        match:id=> !CARD_LIBRARY[id].region && !CARD_LIBRARY[id].special },
+    { label:'Feuer',     color:regionColorOf('feuer'),  match:id=> CARD_LIBRARY[id].region==='feuer' },
+    { label:'Wasser',    color:regionColorOf('wasser'), match:id=> CARD_LIBRARY[id].region==='wasser' },
+    { label:'Boden',     color:regionColorOf('boden'),  match:id=> CARD_LIBRARY[id].region==='boden' },
+    { label:'Luft',      color:regionColorOf('luft'),   match:id=> CARD_LIBRARY[id].region==='luft' },
+    { label:'Legendäre', color:'var(--gold)',        match:id=> !!CARD_LIBRARY[id].special },
+  ];
+
+  function chunkForCategory(label, ids){
+    const chunks = [];
+    let i = 0;
+    if((label === 'Normal' || label === 'Legendäre') && ids.length > 0){
+      chunks.push(ids.slice(0, Math.min(5, ids.length)));
+      i = 5;
+    }
+    while(i < ids.length){
+      chunks.push(ids.slice(i, i+4));
+      i += 4;
+    }
+    return chunks;
+  }
+
+  categories.forEach(cat=>{
+    const idsInCat = discoveredIds.filter(cat.match).sort();
+    if(idsInCat.length === 0) return;
+
+    const heading = document.createElement('h3');
+    heading.textContent = cat.label;
+    heading.style.cssText = `width:100%; text-align:center; margin:18px 0 6px; color:${cat.color}; font-size:1rem; letter-spacing:1px;`;
+    grid.appendChild(heading);
+
+    const rows = chunkForCategory(cat.label, idsInCat);
+    rows.forEach(rowIds=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'width:100%; display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-bottom:8px;';
+      rowIds.forEach(id=>{
+        const lvl = album[id];
+        const resolved = resolveCard({ id, level: lvl, key:'album_'+id });
+        row.appendChild(cardElement(resolved, ()=> openCardDetail(id), false));
+      });
+      grid.appendChild(row);
+    });
+  });
+}
+
+function openCardDetail(id){
+  const maxLvl = album[id] || 1;
+  const topResolved = resolveCard({ id, level: maxLvl, key:'detail_title' });
+  document.getElementById('cardDetailTitle').textContent = topResolved.name;
+  const grid = document.getElementById('cardDetailGrid');
+  grid.innerHTML = '';
+  for(let lvl=1; lvl<=maxLvl; lvl++){
+    const resolved = resolveCard({ id, level: lvl, key:'detail_'+id+'_'+lvl });
+    grid.appendChild(cardElement(resolved, null, false));
+  }
+  document.getElementById('albumScreen').classList.add('hidden');
+  document.getElementById('cardDetailOverlay').classList.remove('hidden');
+}
+
+function closeCardDetail(){
+  document.getElementById('cardDetailOverlay').classList.add('hidden');
+  document.getElementById('albumScreen').classList.remove('hidden');
+}
+
+function openAlbum(){
+  renderAlbum();
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('albumScreen').classList.remove('hidden');
+}
+
+function openTypeChart(){
+  const list = document.getElementById('typeChartList');
+  list.innerHTML = '';
+
+  const rows = [
+    { from:'feuer', to:'wasser' },
+    { from:'wasser', to:'boden' },
+    { from:'boden', to:'luft' },
+    { from:'luft', to:'feuer' },
+  ];
+  rows.forEach(r=>{
+    const fromRegion = REGIONS.find(reg=>reg.key===r.from);
+    const toRegion = REGIONS.find(reg=>reg.key===r.to);
+    const row = document.createElement('div');
+    row.className = 'upgrade-row';
+    row.innerHTML = `
+      <div class="info" style="text-align:center; flex:1;">
+        <div class="n" style="color:${fromRegion.color};">${fromRegion.icon} ${fromRegion.name}</div>
+      </div>
+      <div style="color:var(--ember-bright); font-size:1.1rem; padding:0 8px;">→</div>
+      <div class="info" style="text-align:center; flex:1;">
+        <div class="n" style="color:${toRegion.color};">${toRegion.icon} ${toRegion.name}</div>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  const neutralRow = document.createElement('div');
+  neutralRow.className = 'upgrade-row';
+  neutralRow.innerHTML = `
+    <div class="info" style="text-align:center; flex:1;">
+      <div class="n" style="color:var(--bone);">⚪ Neutral</div>
+    </div>
+    <div style="color:var(--ember-bright); font-size:1.1rem; padding:0 8px;">→</div>
+    <div class="info" style="text-align:center; flex:1;">
+      <div class="n" style="color:var(--bone);">alle Typen</div>
+      <div class="l">wirkt überall etwas, aber schwächer als ein echter Vorteil</div>
+    </div>
+  `;
+  list.appendChild(neutralRow);
+
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('typeChartScreen').classList.remove('hidden');
+}
+
+function closeSubMenu(id){
+  document.getElementById(id).classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+}
+
+function toggleCheatBox(){
+  document.getElementById('cheatBox').classList.toggle('hidden');
+}
+
+let preCheatSnapshot = null;
+function captureSnapshot(){
+  // Nur beim allerersten Cheat seit dem letzten Rückgängigmachen speichern,
+  // damit "no cheating" mehrere Cheats hintereinander (z.B. "all in" + "the best") gemeinsam zurücksetzt.
+  if(!preCheatSnapshot){
+    preCheatSnapshot = { album: JSON.parse(JSON.stringify(album)), bestScore };
+  }
+}
+
+function submitCheat(){
+  const input = document.getElementById('cheatInput');
+  const feedback = document.getElementById('cheatFeedback');
+  const code = input.value.trim().toLowerCase();
+  input.value = '';
+
+  if(code === 'all in'){
+    captureSnapshot();
+    Object.keys(CARD_LIBRARY).forEach(id=>{ album[id] = 3; });
+    saveAlbum();
+    feedback.textContent = 'Alle Karten auf Stufe III im Album freigeschaltet.';
+  } else if(code === 'the best'){
+    captureSnapshot();
+    bestScore = 8437891;
+    saveHighscore();
+    feedback.textContent = 'Neuer Bestwert gesetzt: 8437891 Punkte.';
+  } else if(code === 'weck'){
+    captureSnapshot();
+    album = {};
+    bestScore = 0;
+    saveAlbum();
+    saveHighscore();
+    feedback.textContent = 'Zurückgesetzt auf den Ursprungszustand.';
+  } else if(code === 'no cheating'){
+    if(preCheatSnapshot){
+      album = preCheatSnapshot.album;
+      bestScore = preCheatSnapshot.bestScore;
+      saveAlbum();
+      saveHighscore();
+      preCheatSnapshot = null;
+      feedback.textContent = 'Zustand vor dem letzten Befehl wiederhergestellt.';
+    } else {
+      feedback.textContent = 'Nichts zum Rückgängigmachen.';
+    }
+  } else if(code.length > 0){
+    feedback.textContent = 'Unbekannter Befehl.';
+  }
+}
+
+function applyRegionTheme(){
+  const region = currentRegion();
+  document.documentElement.style.setProperty('--region-color', region.color);
+  document.getElementById('regionLabel').textContent = region.name;
+}
+
+/* ============ CARD RESOLUTION ============ */
+function resolveCard(entry){
+  const base = CARD_LIBRARY[entry.id];
+  const li = entry.level - 1;
+  const resolvedName = Array.isArray(base.name) ? base.name[li] : base.name;
+  const r = { id:entry.id, name:resolvedName, type:base.type, cost:base.cost, level:entry.level, region: base.region || null, special: !!base.special, key: entry.key };
+  if(base.dmg) r.dmg = base.dmg[li];
+  if(base.dmgEach){ r.dmgEach = base.dmgEach[li]; r.hits = base.hits; }
+  if(base.block) r.block = base.block[li];
+  if(base.heal) r.heal = base.heal[li];
+  if(base.healPercent && base.healPercent[li]) r.healPercent = base.healPercent[li];
+  if(base.vuln) r.vuln = base.vuln[li];
+  if(base.draw) r.draw = base.draw[li];
+  if(base.energy) r.energy = base.energy[li];
+  r.desc = describeCard(r);
+  return r;
+}
+
+function describeCard(r){
+  const parts = [];
+  if(r.hits) parts.push(`Füge ${r.hits}x ${r.dmgEach} Schaden zu.`);
+  else if(r.dmg) parts.push(`Füge ${r.dmg} Schaden zu.`);
+  if(r.block) parts.push(`Erhalte ${r.block} Blockpunkte.`);
+  if(r.healPercent) parts.push(`Heile dich um ${Math.round(r.healPercent*100)}% deines maximalen Lebens.`);
+  else if(r.heal) parts.push(`Heile dich um ${r.heal}.`);
+  if(r.vuln) parts.push(`Schwächt Gegner ${r.vuln} Runden.`);
+  if(r.draw) parts.push(`Ziehe ${r.draw} Karte${r.draw>1?'n':''}.`);
+  if(r.energy) parts.push(`Erhalte ${r.energy} zusätzliche Energie.`);
+  return parts.join(' ');
+}
+
+function regionColor(regionKey){
+  if(!regionKey) return null;
+  const region = REGIONS.find(r=>r.key===regionKey);
+  return region ? region.color : null;
+}
+
+function regionIcon(regionKey){
+  if(!regionKey) return '';
+  const region = REGIONS.find(r=>r.key===regionKey);
+  return region ? region.icon : '';
+}
+
+function newnessTag(cid){
+  // Gold: Karte war noch nie im Album (komplett neu entdeckt) - geht vor Blau
+  if(!album[cid]) return 'gold';
+  // Blau: Karte ist schon im Album bekannt, aber gerade nicht im Deck
+  const inDeck = !!(state && state.deck && state.deck.some(e=>e.id===cid));
+  if(!inDeck) return 'blue';
+  return null;
+}
+
+function cardElement(resolved, onClick, disabled, newTag){
+  const div = document.createElement('div');
+  div.className = `card ${resolved.type}` + (disabled ? ' disabled' : '') + (resolved.special ? ' special' : '');
+  const col = regionColor(resolved.region);
+  if(col) div.style.setProperty('--cardcolor', col);
+  div.innerHTML = `
+    ${newTag ? `<div class="newtag ${newTag}">NEU</div>` : ''}
+    <div class="cost">${resolved.cost}</div>
+    <div class="lvl">Lv.${resolved.level}${resolved.level>=3?' MAX':''}</div>
+    <div class="cname">${resolved.name}</div>
+    <div class="cdesc">${resolved.desc}</div>
+    ${resolved.region ? `<div class="region-tag">${regionIcon(resolved.region)} ${resolved.region}</div>` : ''}
+    ${resolved.special ? `<div class="region-tag" style="color:var(--gold);">Boss-Karte</div>` : ''}
+  `;
+  if(onClick) div.onclick = onClick;
+  return div;
+}
+
+/* ============ SHUFFLE / DRAW ============ */
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]] = [arr[j],arr[i]];
+  }
+  return arr;
+}
+
+function makeCombatInstances(){
+  return state.deck.map(entry => ({ ...resolveCard(entry), uid: entry.key+'_'+Math.random().toString(36).slice(2,7) }));
+}
+
+/* ============ COMBAT ============ */
+function startCombat(){
+  const nodeDef = state.nodes[state.nodeIndex];
+  applyRegionTheme();
+  state.combat = {
+    enemyName: nodeDef.name,
+    enemyMaxHp: nodeDef.maxHp,
+    enemyHp: nodeDef.maxHp,
+    enemyAttacks: nodeDef.attacks,
+    enemyType: REGIONS[nodeDef.regionIndex].key,
+    enemyBlock:0, enemyVuln:0,
+    playerBlock:0, playerVuln:0,
+    energyMax:3, energy:3,
+    hand:[], drawPile: shuffle(makeCombatInstances()), discardPile:[],
+    turn:1,
+    guardian: nodeDef.guardian,
+  };
+  document.getElementById('combatScreen').classList.remove('hidden');
+  document.getElementById('rewardScreen').classList.add('hidden');
+  document.getElementById('upgradeScreen').classList.add('hidden');
+  document.getElementById('loseScreen').classList.add('hidden');
+  rollEnemyIntent();
+  drawCards(5);
+  if(state.pendingCycleMessage){
+    log(state.pendingCycleMessage);
+    state.pendingCycleMessage = null;
+  } else {
+    log(nodeDef.guardian ? `${nodeDef.name} erhebt sich als Wächter.` : `${nodeDef.name} stellt sich in den Weg.`);
+  }
+  render();
+}
+
+function rollEnemyIntent(){
+  const c = state.combat;
+  c.currentIntent = c.enemyAttacks[Math.floor(Math.random()*c.enemyAttacks.length)];
+}
+
+function drawCards(n){
+  const c = state.combat;
+  for(let i=0;i<n;i++){
+    if(c.drawPile.length===0){
+      if(c.discardPile.length===0) return;
+      c.drawPile = shuffle(c.discardPile);
+      c.discardPile = [];
+      log('Der Ablagestapel wird neu gemischt.');
+    }
+    c.hand.push(c.drawPile.pop());
+  }
+}
+
+function log(msg){ const el = document.getElementById('log'); if(el) el.textContent = msg; }
+
+/* ============ PLAYING CARDS ============ */
+function playCard(uid){
+  const c = state.combat;
+  const idx = c.hand.findIndex(card=>card.uid===uid);
+  if(idx===-1) return;
+  const card = c.hand[idx];
+  if(card.cost > c.energy) return;
+
+  c.energy -= card.cost;
+  c.hand.splice(idx,1);
+  c.discardPile.push(card);
+
+  let hitEffectiveness = 1;
+  if(card.hits){
+    for(let h=0; h<card.hits; h++) hitEffectiveness = applyDamageToEnemy(card.dmgEach, card.region);
+  } else if(card.dmg){
+    hitEffectiveness = applyDamageToEnemy(card.dmg, card.region);
+  }
+  if(card.healPercent){
+    const amt = Math.round(state.playerMaxHp * card.healPercent);
+    state.playerHp = Math.min(state.playerMaxHp, state.playerHp + amt);
+  } else if(card.heal){
+    state.playerHp = Math.min(state.playerMaxHp, state.playerHp + card.heal);
+  }
+  if(card.vuln) c.enemyVuln = (c.enemyVuln||0) + card.vuln;
+  if(card.block) c.playerBlock += card.block;
+  if(card.draw) drawCards(card.draw);
+  if(card.energy) c.energy += card.energy;
+
+  let effText = '';
+  if(card.dmg || card.hits){
+    if(hitEffectiveness >= ADVANTAGE_MULTIPLIER) effText = ' Sehr effektiv!';
+    else if(hitEffectiveness > 1) effText = ' Effektiv.';
+  }
+  log(`Du spielst ${card.name}.${effText}`);
+  checkEnemyDeath();
+  render();
+}
+
+function applyDamageToEnemy(dmg, attackerType){
+  const c = state.combat;
+  const mult = getEffectivenessMultiplier(attackerType, c.enemyType);
+  dmg = Math.round(dmg * mult);
+  if(c.enemyVuln>0) dmg = Math.round(dmg*1.5);
+  let remaining = dmg;
+  if(c.enemyBlock>0){
+    const absorbed = Math.min(c.enemyBlock, remaining);
+    c.enemyBlock -= absorbed;
+    remaining -= absorbed;
+  }
+  c.enemyHp = Math.max(0, c.enemyHp - remaining);
+  return mult;
+}
+
+function checkEnemyDeath(){
+  if(state.combat && state.combat.enemyHp<=0 && !state.combat.rewardGiven){
+    state.combat.rewardGiven = true;
+    const goldGain = state.combat.guardian ? 5 : 1;
+    state.gold = (state.gold||0) + goldGain;
+    log(`${state.combat.enemyName} sinkt in die Asche. (+${goldGain} Gold)`);
+    setTimeout(()=>{ onCombatWon(); }, 500);
+  }
+}
+
+/* ============ TURN FLOW ============ */
+function endPlayerTurn(){
+  const c = state.combat;
+  if(!c) return;
+  document.getElementById('endTurnBtn').disabled = true;
+
+  let dmg = c.currentIntent;
+  if(c.playerVuln>0) dmg = Math.round(dmg*1.5);
+  let remaining = dmg;
+  if(c.playerBlock>0){
+    const absorbed = Math.min(c.playerBlock, remaining);
+    c.playerBlock -= absorbed;
+    remaining -= absorbed;
+  }
+  state.playerHp = Math.max(0, state.playerHp - remaining);
+  if(c.playerVuln>0) c.playerVuln -= 1;
+  if(c.enemyVuln>0) c.enemyVuln -= 1;
+
+  log(remaining>0 ? `${c.enemyName} trifft dich für ${remaining} Schaden.` : `Du blockst den Angriff vollständig ab.`);
+
+  c.discardPile.push(...c.hand);
+  c.hand = [];
+  c.energy = c.energyMax;
+  c.turn += 1;
+
+  if(state.playerHp<=0){ render(); onDefeat(); return; }
+
+  rollEnemyIntent();
+  drawCards(5);
+  render();
+  document.getElementById('endTurnBtn').disabled = false;
+}
+
+/* ============ RENDER ============ */
+function renderPath(){
+  const bar = document.getElementById('pathBar');
+  bar.innerHTML='';
+
+  const currentNode = state.nodes[state.nodeIndex];
+  const ri = currentNode.regionIndex;
+
+  // Zyklus- und Kampfzähler
+  const stats = document.createElement('div');
+  stats.style.cssText = 'width:100%; text-align:center; font-size:0.75rem; color:var(--muted); margin-bottom:8px;';
+  stats.textContent = `Zyklus ${state.loop+1} · Kampf ${state.totalWins+1} insgesamt · 🪙 ${state.gold||0} Gold`;
+  bar.appendChild(stats);
+  bar.appendChild(document.createElement('br'));
+
+  // Regionsübersicht (4 Punkte, aktuelle Region hervorgehoben)
+  REGIONS.forEach((region,i)=>{
+    if(i>0){ const line=document.createElement('div'); line.className='line'+(i<=ri?' done':''); bar.appendChild(line); }
+    const node=document.createElement('div');
+    node.className='node'+(i<ri?' done':'')+(i===ri?' current':'');
+    node.style.setProperty('--nc', region.color);
+    node.textContent = i+1;
+    node.title = region.name;
+    bar.appendChild(node);
+  });
+
+  bar.appendChild(document.createElement('br'));
+
+  // Fortschritt innerhalb der aktuellen Region (2 Gegner + Wächter)
+  const region = REGIONS[ri];
+  const regionStartIndex = ri*3;
+  const withinRegion = state.nodeIndex - regionStartIndex;
+  region.enemies.concat([region.guardian]).forEach((n,i)=>{
+    if(i>0){ const line=document.createElement('div'); line.className='line'+(i<=withinRegion?' done':''); bar.appendChild(line); }
+    const node=document.createElement('div');
+    const isGuardian = i===region.enemies.length;
+    node.className='node'+(isGuardian?' guardian':'')+(i<withinRegion?' done':'')+(i===withinRegion?' current':'');
+    node.style.setProperty('--nc', region.color);
+    node.textContent = isGuardian ? '◆' : (i+1);
+    node.title = n.name;
+    bar.appendChild(node);
+  });
+}
+
+function render(){
+  if(!state || !state.combat) return;
+  const c = state.combat;
+
+  document.getElementById('playerHpFill').style.width = Math.max(0,(state.playerHp/state.playerMaxHp*100))+'%';
+  document.getElementById('playerHpNum').textContent = `${state.playerHp} / ${state.playerMaxHp}`;
+
+  document.getElementById('enemyName').textContent = `${regionIcon(c.enemyType)} ${c.enemyName}` + (c.guardian ? ' ◆' : '');
+  document.getElementById('enemyHpFill').style.width = Math.max(0,(c.enemyHp/c.enemyMaxHp*100))+'%';
+  document.getElementById('enemyHpNum').textContent = `${c.enemyHp} / ${c.enemyMaxHp}`;
+
+  const pBadges = document.getElementById('playerBadges');
+  pBadges.innerHTML='';
+  if(c.playerBlock>0) pBadges.innerHTML += `<span class="badge block">🛡 ${c.playerBlock}</span>`;
+  if(c.playerVuln>0) pBadges.innerHTML += `<span class="badge vuln">verwundbar x${c.playerVuln}</span>`;
+
+  const eBadges = document.getElementById('enemyBadges');
+  eBadges.innerHTML='';
+  if(c.enemyBlock>0) eBadges.innerHTML += `<span class="badge block">🛡 ${c.enemyBlock}</span>`;
+  if(c.enemyVuln>0) eBadges.innerHTML += `<span class="badge vuln">verwundbar x${c.enemyVuln}</span>`;
+
+  document.getElementById('enemyIntent').textContent = `⚔ beabsichtigt ${c.currentIntent} Schaden`;
+
+  document.getElementById('energyNum').textContent = c.energy;
+  document.getElementById('energyMax').textContent = c.energyMax;
+  document.getElementById('drawCount').textContent = c.drawPile.length;
+  document.getElementById('discardCount').textContent = c.discardPile.length;
+
+  const hand = document.getElementById('hand');
+  hand.innerHTML = '';
+  c.hand.forEach(card=>{
+    const affordable = card.cost <= c.energy;
+    hand.appendChild(cardElement(card, ()=> affordable && playCard(card.uid), !affordable));
+  });
+
+  saveRunState();
+}
+
+/* ============ COMBAT END / REWARDS ============ */
+function onCombatWon(){
+  state.totalWins += 1;
+  document.getElementById('combatScreen').classList.add('hidden');
+  document.getElementById('rewardScreen').classList.remove('hidden');
+
+  const wasGuardian = state.combat.guardian;
+  const region = REGIONS[state.nodes[Math.min(state.nodeIndex, state.nodes.length-1)].regionIndex];
+  const cumulativeCards = REGIONS.slice(0, REGIONS.indexOf(region)+1).flatMap(r=>r.cards);
+  const pool = shuffle([...GENERIC_POOL, ...cumulativeCards]);
+
+  const container = document.getElementById('rewardCards');
+  container.innerHTML = '';
+  const upgradeable = getUpgradeableGroups();
+
+  if(wasGuardian){
+    // Wächter: Aufwertung und/oder seltene Boss-Karte, keine normalen Karten
+    document.querySelector('#rewardScreen p').textContent =
+      'Der Wächter fällt. Verstärke eine Karte oder sichere dir eine seltene Waffe.';
+    if(upgradeable.length>0){
+      const div = document.createElement('div');
+      div.className = 'card upgrade';
+      div.innerHTML = `
+        <div class="lvl">✦</div>
+        <div class="cname">Karte verstärken</div>
+        <div class="cdesc">Wähle eine Karte aus deinem Deck und hebe sie um eine Stufe an.</div>
+      `;
+      div.onclick = openUpgradeScreen;
+      container.appendChild(div);
+    }
+    const specials = shuffle([...SPECIAL_POOL]).slice(0, upgradeable.length>0 ? 1 : 2);
+    specials.forEach(cid=>{
+      const preview = resolveCard({ id:cid, level:1, key:'preview' });
+      container.appendChild(cardElement(preview, ()=> chooseReward(cid), false, newnessTag(cid)));
+    });
+  } else {
+    // normaler Kampf: nur gewöhnliche neue Karten, keine Aufwertung, keine seltenen Karten
+    document.querySelector('#rewardScreen p').textContent =
+      'Wähle eine neue Karte für dein Deck. Aufwertungen und seltene Waffen gibt es nur von Wächtern.';
+    const cardChoiceIds = pool.slice(0,3);
+    cardChoiceIds.forEach(cid=>{
+      const preview = resolveCard({ id:cid, level:1, key:'preview' });
+      container.appendChild(cardElement(preview, ()=> chooseReward(cid), false, newnessTag(cid)));
+    });
+  }
+}
+
+function chooseReward(cid){
+  state.deck.push({ id:cid, level:1, key:'d'+(deckIdCounter++) });
+  registerCard(cid, 1);
+  advanceNode();
+}
+function skipReward(){ advanceNode(); }
+
+function getUpgradeableGroups(){
+  const map = {};
+  state.deck.forEach((entry, idx)=>{
+    if(!map[entry.id]) map[entry.id] = [];
+    map[entry.id].push(idx);
+  });
+  return Object.keys(map).map(id=>{
+    const idxs = map[id];
+    const targetIdx = idxs.reduce((best,i)=> state.deck[i].level < state.deck[best].level ? i : best, idxs[0]);
+    return { id, count: idxs.length, minLevel: state.deck[targetIdx].level, targetIdx };
+  }).filter(g=>g.minLevel<3);
+}
+
+function openUpgradeScreen(){
+  document.getElementById('rewardScreen').classList.add('hidden');
+  document.getElementById('upgradeScreen').classList.remove('hidden');
+  const list = document.getElementById('upgradeList');
+  list.innerHTML = '';
+  const groups = getUpgradeableGroups();
+  groups.forEach(g=>{
+    const base = CARD_LIBRARY[g.id];
+    const currentName = Array.isArray(base.name) ? base.name[g.minLevel-1] : base.name;
+    const row = document.createElement('div');
+    row.className = 'upgrade-row';
+    row.innerHTML = `
+      <div class="info">
+        <div class="n">${currentName}</div>
+        <div class="l">Stufe ${g.minLevel} → ${g.minLevel+1} ${g.count>1?`(${g.count} Exemplare im Deck)`:''}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.textContent = 'Verstärken';
+    btn.onclick = ()=> confirmUpgrade(g.targetIdx);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
+
+function confirmUpgrade(idx){
+  state.deck[idx].level += 1;
+  registerCard(state.deck[idx].id, state.deck[idx].level);
+  advanceNode();
+}
+function cancelUpgrade(){
+  document.getElementById('upgradeScreen').classList.add('hidden');
+  document.getElementById('rewardScreen').classList.remove('hidden');
+}
+
+function advanceNode(){
+  const wasGuardian = state.combat && state.combat.guardian;
+  document.getElementById('rewardScreen').classList.add('hidden');
+  document.getElementById('upgradeScreen').classList.add('hidden');
+  if(wasGuardian){
+    openMerchant();
+  } else {
+    proceedToNextNode();
+  }
+}
+
+function proceedToNextNode(){
+  state.nodeIndex += 1;
+  if(state.nodeIndex >= state.nodes.length){
+    // Zyklus geschafft -> nächster, stärkerer Durchlauf durch alle Regionen
+    state.loop += 1;
+    state.nodeIndex = 0;
+    state.nodes = buildNodes(state.loop);
+    state.playerHp = Math.min(state.playerMaxHp, state.playerHp + 15);
+    state.pendingCycleMessage = `Zyklus ${state.loop+1} beginnt - die Gegner werden härter (+15 Leben erholt).`;
+  }
+  renderPath();
+  startCombat();
+}
+
+/* ============ HÄNDLER ============ */
+function openMerchant(){
+  document.getElementById('merchantScreen').classList.remove('hidden');
+  renderMerchant();
+}
+
+function renderMerchant(){
+  document.getElementById('merchantGold').textContent = state.gold||0;
+  saveRunState();
+
+  const buyList = document.getElementById('merchantBuyList');
+  buyList.innerHTML = '';
+  GENERIC_POOL.forEach(cid=>{
+    const preview = resolveCard({ id:cid, level:1, key:'merchant_buy_'+cid });
+    const afford = (state.gold||0) >= 10;
+    const el = cardElement(preview, ()=> buyCard(cid), !afford, newnessTag(cid));
+    buyList.appendChild(el);
+  });
+
+  const tradeList = document.getElementById('merchantTradeList');
+  tradeList.innerHTML = '';
+
+  // Wenn gerade ein Tausch läuft: zeige die drei Auswahlkarten statt der Liste
+  if(state.pendingTradeIdx != null && state.deck[state.pendingTradeIdx]){
+    renderTradeChoices(tradeList);
+    return;
+  }
+
+  const elementGroups = {};
+  state.deck.forEach((entry, idx)=>{
+    const base = CARD_LIBRARY[entry.id];
+    if(base.region){
+      if(!elementGroups[entry.id]) elementGroups[entry.id] = [];
+      elementGroups[entry.id].push(idx);
+    }
+  });
+  const groupIds = Object.keys(elementGroups);
+  if(groupIds.length===0){
+    const p = document.createElement('p');
+    p.style.cssText = 'color:var(--muted); font-size:0.85rem;';
+    p.textContent = 'Du besitzt derzeit keine Elementen-Karte zum Tauschen.';
+    tradeList.appendChild(p);
+  } else {
+    groupIds.sort().forEach(id=>{
+      const base = CARD_LIBRARY[id];
+      const idxs = elementGroups[id];
+      const targetIdx = idxs.reduce((best,i)=> state.deck[i].level < state.deck[best].level ? i : best, idxs[0]);
+      const lvl = state.deck[targetIdx].level;
+      const name = Array.isArray(base.name) ? base.name[lvl-1] : base.name;
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div class="info">
+          <div class="n">${name}</div>
+          <div class="l">${regionIcon(base.region)} ${base.region} - Stufe ${lvl}${idxs.length>1?` · Du besitzt ${idxs.length} Exemplare (nur 1 wird getauscht)`:''}</div>
+        </div>
+      `;
+      const btn = document.createElement('button');
+      btn.textContent = 'Tauschen';
+      btn.onclick = ()=> startTrade(targetIdx);
+      row.appendChild(btn);
+      tradeList.appendChild(row);
+    });
+  }
+}
+
+function startTrade(idx){
+  state.pendingTradeIdx = idx;
+  state.pendingTradeChoices = null;
+  renderMerchant();
+}
+
+function renderTradeChoices(container){
+  const idx = state.pendingTradeIdx;
+  const entry = state.deck[idx];
+  const base = CARD_LIBRARY[entry.id];
+  const name = Array.isArray(base.name) ? base.name[entry.level-1] : base.name;
+
+  const info = document.createElement('p');
+  info.style.cssText = 'color:var(--muted); font-size:0.85rem; margin-bottom:12px;';
+  info.textContent = `Wähle eine normale Karte im Tausch für "${name}":`;
+  container.appendChild(info);
+
+  if(!state.pendingTradeChoices){
+    state.pendingTradeChoices = shuffle([...GENERIC_POOL]).slice(0,3);
+  }
+  const choicesWrap = document.createElement('div');
+  choicesWrap.className = 'reward-cards';
+  state.pendingTradeChoices.forEach(cid=>{
+    const preview = resolveCard({ id:cid, level:1, key:'trade_choice_'+cid });
+    choicesWrap.appendChild(cardElement(preview, ()=> finalizeTrade(cid), false, newnessTag(cid)));
+  });
+  container.appendChild(choicesWrap);
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'ghost';
+  cancelBtn.textContent = 'Abbrechen';
+  cancelBtn.style.marginTop = '12px';
+  cancelBtn.onclick = ()=>{
+    state.pendingTradeIdx = null;
+    state.pendingTradeChoices = null;
+    renderMerchant();
+  };
+  container.appendChild(cancelBtn);
+}
+
+function finalizeTrade(cid){
+  const idx = state.pendingTradeIdx;
+  if(idx==null || !state.deck[idx]) return;
+  const removedId = state.deck[idx].id;
+  state.deck.splice(idx, 1);
+  state.deck.push({ id:cid, level:1, key:'d'+(deckIdCounter++) });
+  registerCard(cid, 1);
+  log(`Du tauschst ${CARD_LIBRARY[removedId].name} gegen ${CARD_LIBRARY[cid].name}.`);
+  state.pendingTradeIdx = null;
+  state.pendingTradeChoices = null;
+  renderMerchant();
+}
+
+function buyCard(cid){
+  if((state.gold||0) < 10) return;
+  state.gold -= 10;
+  state.deck.push({ id:cid, level:1, key:'d'+(deckIdCounter++) });
+  registerCard(cid, 1);
+  renderMerchant();
+}
+
+function closeMerchant(){
+  document.getElementById('merchantScreen').classList.add('hidden');
+  state.pendingTradeIdx = null;
+  state.pendingTradeChoices = null;
+  proceedToNextNode();
+}
+
+function onDefeat(){
+  updateHighscoreIfNeeded();
+  setTimeout(()=>{
+    document.getElementById('combatScreen').classList.add('hidden');
+    document.getElementById('finalStats').textContent =
+      `Erreicht: Zyklus ${state.loop+1} · ${state.totalWins} Gegner besiegt`;
+    document.getElementById('loseScreen').classList.remove('hidden');
+  }, 600);
+}
+
+/* ============ DECK OVERLAY ============ */
+function openDeck(){
+  const overlay = document.getElementById('deckOverlay');
+  const grid = document.getElementById('deckGrid');
+  document.getElementById('deckCount').textContent = state.deck.length;
+  grid.innerHTML = '';
+  [...state.deck]
+    .sort((a,b)=> a.id.localeCompare(b.id) || b.level-a.level)
+    .forEach(entry=> grid.appendChild(cardElement(resolveCard(entry), null, false)));
+  overlay.classList.remove('hidden');
+}
+function closeDeck(){ document.getElementById('deckOverlay').classList.add('hidden'); }
+
+/* initial path render (leerer Zustand vor Rundenstart) */
+(function initialPath(){
+  const tempNodes = REGIONS.flatMap((region,ri)=>[
+    ...region.enemies.map(()=>({ regionIndex:ri, guardian:false })),
+    { regionIndex:ri, guardian:true, final: ri===REGIONS.length-1 }
+  ]);
+  const bar = document.getElementById('pathBar');
+  bar.innerHTML='';
+  tempNodes.forEach((n,i)=>{
+    if(i>0){ const line=document.createElement('div'); line.className='line'; bar.appendChild(line); }
+    const node=document.createElement('div');
+    node.className='node'+(n.guardian?' guardian':'');
+    node.style.setProperty('--nc', REGIONS[n.regionIndex].color);
+    node.textContent = n.final ? '☠' : (n.guardian ? '◆' : '·');
+    bar.appendChild(node);
+  });
+})();
+
+/* ================================================================
+   ONLINE-MODUS (Peer-to-Peer über PeerJS, kein eigener Server nötig)
+   ================================================================ */
+const ALL_ONLINE_CARD_IDS = [...GENERIC_POOL, ...REGIONS.flatMap(r=>r.cards)];
+
+let online = {
+  peer:null, conn:null, role:null,       // role: 'host' | 'guest'
+  myDeckIds:[], localReady:false,
+  remoteReady:false, remoteDeckIds:null,
+  matchState:null,
+};
+
+function onlineGenerateCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne 0/O und 1/I zur besseren Lesbarkeit
+  let code = '';
+  for(let i=0;i<4;i++) code += chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+
+// STUN + kostenloser öffentlicher TURN-Fallback (Open Relay Project), damit die Verbindung
+// auch klappt, wenn ein direkter Peer-to-Peer-Kanal durch Router/Firewall blockiert wird.
+const ONLINE_ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:global.relay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:global.relay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+    { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+  ],
+};
+
+/* ---- Lobby ---- */
+function openOnlineLobby(){
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('onlineLobbyScreen').classList.remove('hidden');
+  onlineResetLobbyUI();
+}
+function onlineResetLobbyUI(){
+  document.getElementById('onlineLobbyChoice').classList.remove('hidden');
+  document.getElementById('onlineCreatePane').classList.add('hidden');
+  document.getElementById('onlineJoinPane').classList.add('hidden');
+  document.getElementById('onlineCreateStatus').textContent = '';
+  document.getElementById('onlineJoinStatus').textContent = '';
+  document.getElementById('onlineJoinInput').value = '';
+}
+function onlineShowJoin(){
+  document.getElementById('onlineLobbyChoice').classList.add('hidden');
+  document.getElementById('onlineJoinPane').classList.remove('hidden');
+}
+function onlineCancelToMenu(){
+  onlineTeardownConnection();
+  document.getElementById('onlineLobbyScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+}
+
+function onlineCreateMatch(){
+  document.getElementById('onlineLobbyChoice').classList.add('hidden');
+  document.getElementById('onlineCreatePane').classList.remove('hidden');
+  const code = onlineGenerateCode();
+  online.role = 'host';
+  try{
+    online.peer = new Peer('asch-'+code, { debug:0, config: ONLINE_ICE_CONFIG });
+  }catch(e){
+    document.getElementById('onlineCreateStatus').textContent = 'Verbindung wird von diesem Browser nicht unterstützt.';
+    return;
+  }
+  online.peer.on('open', ()=>{
+    document.getElementById('onlineHostCode').textContent = code;
+    document.getElementById('onlineCreateStatus').textContent = 'Warte auf Gegner…';
+  });
+  online.peer.on('connection', conn=>{
+    online.conn = conn;
+    onlineSetupConnectionHandlers(conn);
+    conn.on('open', ()=>{
+      document.getElementById('onlineCreateStatus').textContent = 'Verbunden! Wähle deine Karten.';
+      onlineEnterDeckScreen();
+    });
+  });
+  online.peer.on('error', err=>{
+    document.getElementById('onlineCreateStatus').textContent = 'Verbindung fehlgeschlagen (' + (err && err.type ? err.type : 'Fehler') + '). Bitte erneut versuchen.';
+  });
+}
+
+function onlineJoinMatch(){
+  const raw = document.getElementById('onlineJoinInput').value.trim().toUpperCase();
+  if(raw.length !== 4){
+    document.getElementById('onlineJoinStatus').textContent = 'Bitte einen 4-stelligen Code eingeben.';
+    return;
+  }
+  online.role = 'guest';
+  document.getElementById('onlineJoinStatus').textContent = 'Verbinde…';
+  try{
+    online.peer = new Peer({ debug:0, config: ONLINE_ICE_CONFIG });
+  }catch(e){
+    document.getElementById('onlineJoinStatus').textContent = 'Verbindung wird von diesem Browser nicht unterstützt.';
+    return;
+  }
+  let settled = false;
+  const timeout = setTimeout(()=>{
+    if(!settled){
+      document.getElementById('onlineJoinStatus').textContent = 'Zeitüberschreitung. Code korrekt und im selben WLAN?';
+    }
+  }, 9000);
+  online.peer.on('open', ()=>{
+    const conn = online.peer.connect('asch-'+raw, { reliable:true });
+    online.conn = conn;
+    onlineSetupConnectionHandlers(conn);
+    conn.on('open', ()=>{
+      settled = true; clearTimeout(timeout);
+      document.getElementById('onlineJoinStatus').textContent = 'Verbunden! Wähle deine Karten.';
+      onlineEnterDeckScreen();
+    });
+  });
+  online.peer.on('error', err=>{
+    settled = true; clearTimeout(timeout);
+    document.getElementById('onlineJoinStatus').textContent = 'Verbindung fehlgeschlagen. Code korrekt?';
+  });
+}
+
+function onlineSetupConnectionHandlers(conn){
+  conn.on('data', data=>{
+    if(!data || !data.t) return;
+    if(data.t === 'deck'){
+      online.remoteDeckIds = data.deck;
+      online.remoteReady = true;
+      onlineMaybeStartMatch();
+    } else if(data.t === 'start'){
+      online.matchState = data.matchState;
+      onlineEnterCombatScreen();
+      onlineRenderAll();
+    } else if(data.t === 'action' && online.role === 'host'){
+      onlineHostProcess('guest', data.action);
+    } else if(data.t === 'sync'){
+      online.matchState = data.matchState;
+      onlineRenderAll();
+    } else if(data.t === 'leave'){
+      onlineHandleOpponentLeft();
+    }
+  });
+  conn.on('close', ()=> onlineHandleOpponentLeft());
+  conn.on('error', ()=> onlineHandleOpponentLeft());
+}
+
+function onlineHandleOpponentLeft(){
+  if(!online.peer) return; // wir haben selbst schon verlassen
+  alert('Die Verbindung zum Gegner wurde getrennt.');
+  onlineTeardownConnection();
+  ['onlineCombatScreen','onlineDeckScreen','onlineLobbyScreen','onlineRoundEndScreen'].forEach(id=>{
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById('menuScreen').classList.remove('hidden');
+}
+
+function onlineTeardownConnection(){
+  try{ if(online.conn) online.conn.close(); }catch(e){}
+  try{ if(online.peer) online.peer.destroy(); }catch(e){}
+  online = { peer:null, conn:null, role:null, myDeckIds:[], localReady:false, remoteReady:false, remoteDeckIds:null, matchState:null };
+}
+
+/* ---- Deck-Auswahl (9 Karten, keine Boss-/Legendär-Karten) ---- */
+function onlineEnterDeckScreen(){
+  document.getElementById('onlineLobbyScreen').classList.add('hidden');
+  document.getElementById('onlineDeckScreen').classList.remove('hidden');
+  online.myDeckIds = [];
+  online.localReady = false;
+  online.remoteReady = false;
+  online.remoteDeckIds = null;
+  online.matchState = null;
+  document.getElementById('onlineDeckReadyBtn').disabled = true;
+  document.getElementById('onlineDeckStatus').textContent = '';
+  renderOnlineDeckPicker();
+}
+
+function renderOnlineDeckPicker(){
+  const grid = document.getElementById('onlineDeckGrid');
+  grid.innerHTML = '';
+  ALL_ONLINE_CARD_IDS.forEach(id=>{
+    const preview = resolveCard({ id, level:1, key:'picker_'+id });
+    const full = online.myDeckIds.length >= 9;
+    grid.appendChild(cardElement(preview, ()=> onlinePickCard(id), full));
+  });
+  renderOnlineDeckSelected();
+}
+function onlinePickCard(id){
+  if(online.myDeckIds.length >= 9) return;
+  online.myDeckIds.push(id);
+  document.getElementById('onlineDeckReadyBtn').disabled = online.myDeckIds.length !== 9;
+  renderOnlineDeckPicker();
+}
+function renderOnlineDeckSelected(){
+  document.getElementById('onlineDeckCounter').textContent = `${online.myDeckIds.length} / 9 gewählt`;
+  const wrap = document.getElementById('onlineDeckSelected');
+  wrap.innerHTML = '';
+  online.myDeckIds.forEach((id, idx)=>{
+    const base = CARD_LIBRARY[id];
+    const name = Array.isArray(base.name) ? base.name[0] : base.name;
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `<span>${regionIcon(base.region)} ${name}</span>`;
+    const rm = document.createElement('button');
+    rm.textContent = '✕';
+    rm.onclick = ()=>{
+      online.myDeckIds.splice(idx,1);
+      document.getElementById('onlineDeckReadyBtn').disabled = online.myDeckIds.length !== 9;
+      renderOnlineDeckPicker();
+    };
+    chip.appendChild(rm);
+    wrap.appendChild(chip);
+  });
+}
+function onlineConfirmDeck(){
+  if(online.myDeckIds.length !== 9 || !online.conn) return;
+  online.localReady = true;
+  document.getElementById('onlineDeckReadyBtn').disabled = true;
+  document.getElementById('onlineDeckStatus').textContent = 'Warte auf Gegner…';
+  online.conn.send({ t:'deck', deck: online.myDeckIds });
+  if(online.role === 'host') onlineMaybeStartMatch();
+}
+function onlineMaybeStartMatch(){
+  if(online.role !== 'host') return;
+  if(online.localReady && online.remoteReady && !online.matchState){
+    const ms = onlineBuildMatchState(online.myDeckIds, online.remoteDeckIds);
+    online.matchState = ms;
+    online.conn.send({ t:'start', matchState: ms });
+    onlineEnterCombatScreen();
+    onlineRenderAll();
+  }
+}
+
+/* ---- PvP-Kampf-Engine (läuft ausschließlich autoritativ beim Host) ---- */
+function buildOnlinePlayerDeck(ids){
+  return ids.map((id,i)=>({ key:'c'+i+'_'+Math.random().toString(36).slice(2,6), id, uses:0 }));
+}
+function onlineCardLevel(uses){ return Math.min(3, 1 + Math.floor((uses||0)/3)); }
+
+function onlineResolveInstance(player, instance){
+  const deckEntry = player.deck.find(e=>e.key===instance.deckKey);
+  const level = onlineCardLevel(deckEntry ? deckEntry.uses : 0);
+  const base = CARD_LIBRARY[instance.id];
+  const li = level-1;
+  const resolvedName = Array.isArray(base.name) ? base.name[li] : base.name;
+  const r = { id:instance.id, name:resolvedName, type:base.type, cost:base.cost, level, region: base.region||null, special:false, uid: instance.uid, deckKey: instance.deckKey };
+  if(base.dmg) r.dmg = base.dmg[li];
+  if(base.dmgEach){ r.dmgEach = base.dmgEach[li]; r.hits = base.hits; }
+  if(base.block) r.block = base.block[li];
+  if(base.heal) r.heal = base.heal[li];
+  if(base.healPercent && base.healPercent[li]) r.healPercent = base.healPercent[li];
+  if(base.vuln) r.vuln = base.vuln[li];
+  if(base.draw) r.draw = base.draw[li];
+  if(base.energy) r.energy = base.energy[li];
+  r.desc = describeCard(r);
+  return r;
+}
+
+function onlineResetRoundState(p){
+  p.hp = p.maxHp;
+  p.block = 0; p.vuln = 0;
+  p.energy = p.energyMax;
+  p.hand = [];
+  p.discardPile = [];
+  p.drawPile = shuffle(p.deck.map(entry=>({ deckKey:entry.key, id:entry.id, uid: entry.key+'_'+Math.random().toString(36).slice(2,7) })));
+}
+function onlineDrawCards(p, n){
+  for(let i=0;i<n;i++){
+    if(p.drawPile.length===0){
+      if(p.discardPile.length===0) return;
+      p.drawPile = shuffle(p.discardPile);
+      p.discardPile = [];
+    }
+    p.hand.push(p.drawPile.pop());
+  }
+}
+function onlineStartTurn(ms, side){
+  const p = ms.players[side];
+  if(p.vuln>0) p.vuln -= 1;
+  p.energy = p.energyMax;
+  onlineDrawCards(p, 5);
+  ms.turn = side;
+}
+function onlineBuildMatchState(hostDeckIds, guestDeckIds){
+  const ms = {
+    round:1,
+    wins:{ host:0, guest:0 },
+    turn:'host',
+    finished:false, matchWinner:null,
+    roundOver:false, roundWinner:null,
+    log:'Der Marsch beginnt. Der Gastgeber ist zuerst am Zug.',
+    players:{
+      host:  { maxHp:70, hp:70, block:0, vuln:0, energyMax:3, energy:3, hand:[], drawPile:[], discardPile:[], deck: buildOnlinePlayerDeck(hostDeckIds) },
+      guest: { maxHp:70, hp:70, block:0, vuln:0, energyMax:3, energy:3, hand:[], drawPile:[], discardPile:[], deck: buildOnlinePlayerDeck(guestDeckIds) },
+    },
+  };
+  onlineResetRoundState(ms.players.host);
+  onlineResetRoundState(ms.players.guest);
+  onlineStartTurn(ms, 'host');
+  return ms;
+}
+function onlineStartNextRound(ms){
+  ms.round += 1;
+  ms.roundOver = false;
+  ms.roundWinner = null;
+  onlineResetRoundState(ms.players.host);
+  onlineResetRoundState(ms.players.guest);
+  const first = (ms.round % 2 === 1) ? 'host' : 'guest';
+  onlineStartTurn(ms, first);
+  ms.log = `Runde ${ms.round} beginnt.`;
+}
+function onlineApplyDamage(defender, dmg){
+  let remaining = dmg;
+  if(defender.vuln>0) remaining = Math.round(remaining*1.5);
+  if(defender.block>0){
+    const absorbed = Math.min(defender.block, remaining);
+    defender.block -= absorbed;
+    remaining -= absorbed;
+  }
+  defender.hp = Math.max(0, defender.hp - remaining);
+  return remaining;
+}
+function onlineApplyAction(side, action, ms){
+  if(!ms || ms.finished || ms.roundOver) return;
+  if(ms.turn !== side) return;
+  const me = ms.players[side];
+  const opp = ms.players[side==='host' ? 'guest' : 'host'];
+
+  if(action.type === 'play'){
+    const idx = me.hand.findIndex(c=>c.uid===action.uid);
+    if(idx===-1) return;
+    const card = onlineResolveInstance(me, me.hand[idx]);
+    if(card.cost > me.energy) return;
+
+    me.energy -= card.cost;
+    const deckEntry = me.deck.find(e=>e.key===card.deckKey);
+    if(deckEntry) deckEntry.uses += 1;
+
+    me.discardPile.push(me.hand[idx]);
+    me.hand.splice(idx,1);
+
+    if(card.hits){ for(let h=0;h<card.hits;h++) onlineApplyDamage(opp, card.dmgEach); }
+    else if(card.dmg){ onlineApplyDamage(opp, card.dmg); }
+
+    if(card.healPercent) me.hp = Math.min(me.maxHp, me.hp + Math.round(me.maxHp*card.healPercent));
+    else if(card.heal) me.hp = Math.min(me.maxHp, me.hp + card.heal);
+
+    if(card.vuln) opp.vuln = (opp.vuln||0) + card.vuln;
+    if(card.block) me.block += card.block;
+    if(card.draw) onlineDrawCards(me, card.draw);
+    if(card.energy) me.energy += card.energy;
+
+    ms.log = `${side==='host' ? 'Gastgeber' : 'Gast'} spielt ${card.name}.`;
+
+    if(opp.hp<=0 && !ms.roundOver){
+      ms.roundOver = true;
+      ms.roundWinner = side;
+      ms.wins[side] += 1;
+      if(ms.wins[side] >= 2){ ms.finished = true; ms.matchWinner = side; }
+    }
+  } else if(action.type === 'endTurn'){
+    me.discardPile.push(...me.hand);
+    me.hand = [];
+    const nextSide = side==='host' ? 'guest' : 'host';
+    onlineStartTurn(ms, nextSide);
+    ms.log = `${nextSide==='host' ? 'Gastgeber' : 'Gast'} ist am Zug.`;
+  }
+}
+function onlineHostProcess(side, action){
+  onlineApplyAction(side, action, online.matchState);
+  onlineAfterHostUpdate();
+}
+function onlineAfterHostUpdate(){
+  onlineRenderAll();
+  if(online.conn) online.conn.send({ t:'sync', matchState: online.matchState });
+  if(online.matchState.roundOver && !online.matchState.finished){
+    setTimeout(()=>{
+      if(!online.matchState) return;
+      onlineStartNextRound(online.matchState);
+      onlineRenderAll();
+      if(online.conn) online.conn.send({ t:'sync', matchState: online.matchState });
+    }, 2400);
+  }
+}
+
+/* ---- Aktionen der lokalen Person ---- */
+function onlinePlayCard(uid){
+  if(!online.matchState || online.matchState.turn !== online.role) return;
+  if(online.role === 'host'){
+    onlineHostProcess('host', { type:'play', uid });
+  } else if(online.conn){
+    online.conn.send({ t:'action', action:{ type:'play', uid } });
+  }
+}
+function onlineEndTurn(){
+  if(!online.matchState || online.matchState.turn !== online.role) return;
+  if(online.role === 'host'){
+    onlineHostProcess('host', { type:'endTurn' });
+  } else if(online.conn){
+    online.conn.send({ t:'action', action:{ type:'endTurn' } });
+  }
+}
+function onlineLeaveMatch(){
+  if(!confirm('Marsch wirklich verlassen? Der Fortschritt in diesem Marsch geht verloren.')) return;
+  try{ if(online.conn) online.conn.send({ t:'leave' }); }catch(e){}
+  onlineTeardownConnection();
+  document.getElementById('onlineCombatScreen').classList.add('hidden');
+  document.getElementById('onlineRoundEndScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+}
+function onlineContinueAfterRound(){
+  onlineTeardownConnection();
+  document.getElementById('onlineRoundEndScreen').classList.add('hidden');
+  document.getElementById('menuScreen').classList.remove('hidden');
+}
+
+/* ---- Rendering ---- */
+function onlineEnterCombatScreen(){
+  document.getElementById('onlineDeckScreen').classList.add('hidden');
+  document.getElementById('onlineLobbyScreen').classList.add('hidden');
+  document.getElementById('onlineRoundEndScreen').classList.add('hidden');
+  document.getElementById('onlineCombatScreen').classList.remove('hidden');
+}
+function onlineRenderAll(){
+  const ms = online.matchState;
+  if(!ms) return;
+  if(ms.roundOver){
+    onlineShowRoundEnd(ms);
+  } else {
+    document.getElementById('onlineRoundEndScreen').classList.add('hidden');
+    document.getElementById('onlineCombatScreen').classList.remove('hidden');
+    onlineRenderCombat(ms);
+  }
+}
+function onlineShowRoundEnd(ms){
+  document.getElementById('onlineCombatScreen').classList.add('hidden');
+  document.getElementById('onlineRoundEndScreen').classList.remove('hidden');
+  const won = ms.roundWinner === online.role;
+  const btn = document.getElementById('onlineRoundEndBtn');
+  if(ms.finished){
+    document.getElementById('onlineRoundEndTitle').textContent = ms.matchWinner===online.role ? 'Marsch gewonnen!' : 'Marsch verloren';
+    document.getElementById('onlineRoundEndText').textContent =
+      `Endstand: ${ms.wins.host} : ${ms.wins.guest} (Gastgeber : Gast). ${ms.matchWinner===online.role ? 'Du hast den Marsch für dich entschieden.' : 'Dein Gegner hat den Marsch gewonnen.'}`;
+    btn.classList.remove('hidden');
+  } else {
+    document.getElementById('onlineRoundEndTitle').textContent = `Runde ${ms.round} vorbei`;
+    document.getElementById('onlineRoundEndText').textContent =
+      `${won ? 'Du gewinnst diese Runde!' : 'Dein Gegner gewinnt diese Runde.'} Stand: ${ms.wins.host} : ${ms.wins.guest} (Gastgeber : Gast). Die nächste Runde beginnt gleich…`;
+    btn.classList.add('hidden');
+  }
+}
+function onlineRenderCombat(ms){
+  const me = ms.players[online.role];
+  const oppSide = online.role==='host' ? 'guest' : 'host';
+  const opp = ms.players[oppSide];
+
+  document.getElementById('onlineRoundsInfo').textContent =
+    `Runde ${ms.round} von max. 3 · Stand ${ms.wins.host}:${ms.wins.guest} (Gastgeber:Gast)`;
+
+  document.getElementById('oMyHpFill').style.width = Math.max(0, me.hp/me.maxHp*100)+'%';
+  document.getElementById('oMyHpNum').textContent = `${me.hp} / ${me.maxHp}`;
+  document.getElementById('oOppHpFill').style.width = Math.max(0, opp.hp/opp.maxHp*100)+'%';
+  document.getElementById('oOppHpNum').textContent = `${opp.hp} / ${opp.maxHp}`;
+  document.getElementById('oOppName').textContent = oppSide==='host' ? 'Gastgeber' : 'Gast';
+
+  const myBadges = document.getElementById('oMyBadges'); myBadges.innerHTML='';
+  if(me.block>0) myBadges.innerHTML += `<span class="badge block">🛡 ${me.block}</span>`;
+  if(me.vuln>0) myBadges.innerHTML += `<span class="badge vuln">verwundbar x${me.vuln}</span>`;
+  const oppBadges = document.getElementById('oOppBadges'); oppBadges.innerHTML='';
+  if(opp.block>0) oppBadges.innerHTML += `<span class="badge block">🛡 ${opp.block}</span>`;
+  if(opp.vuln>0) oppBadges.innerHTML += `<span class="badge vuln">verwundbar x${opp.vuln}</span>`;
+
+  const myTurn = ms.turn === online.role;
+  document.getElementById('oTurnIndicator').textContent = myTurn ? 'Du bist am Zug' : 'Gegner ist am Zug';
+
+  document.getElementById('oEnergyNum').textContent = me.energy;
+  document.getElementById('oEnergyMax').textContent = me.energyMax;
+  document.getElementById('oDrawCount').textContent = me.drawPile.length;
+  document.getElementById('oDiscardCount').textContent = me.discardPile.length;
+
+  const hand = document.getElementById('oHand');
+  hand.innerHTML = '';
+  if(myTurn){
+    me.hand.forEach(instance=>{
+      const resolved = onlineResolveInstance(me, instance);
+      const affordable = resolved.cost <= me.energy;
+      hand.appendChild(cardElement(resolved, ()=> affordable && onlinePlayCard(resolved.uid), !affordable));
+    });
+  }
+  document.getElementById('oEndTurnBtn').disabled = !myTurn;
+  document.getElementById('oLog').textContent = ms.log || '';
+}
+
+/* Highscore, Album & laufender Spielstand beim Laden abrufen (best effort, fällt sonst auf Startwerte zurück) */
+loadPersisted();
+
+/* Sicherheitsnetz: zusätzlicher Speicherversuch, wenn der Tab versteckt oder geschlossen wird */
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'hidden') saveRunState(); });
+window.addEventListener('pagehide', ()=> saveRunState());
+window.addEventListener('beforeunload', ()=> saveRunState());
+
+</script>
+</body>
+</html>
