@@ -185,6 +185,9 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
 .online-rounds{ text-align:center; color:var(--gold); font-size:0.85rem; letter-spacing:1px; margin-bottom:8px; }
 </style>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="app">
@@ -208,6 +211,44 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
       <button class="ghost" onclick="openAlbum()">Album</button>
       <button class="ghost" onclick="openTypeChart()">Effektivität</button>
     </div>
+    <div class="actions-row">
+      <button class="ghost" id="accountBtn" onclick="openAccountScreen()">Konto</button>
+    </div>
+  </div>
+
+  <!-- KONTO / LOGIN -->
+  <div id="accountScreen" class="panel center-screen hidden">
+    <h2>Konto</h2>
+    <div id="accountLoggedOut">
+      <p>Melde dich an, um deinen Highscore und dein Kartenalbum geräteübergreifend zu speichern.</p>
+      <input type="text" id="accUsername" placeholder="Benutzername (nur bei Registrierung)" autocomplete="nickname" style="display:block;margin:10px auto;padding:8px;width:260px;max-width:80%;">
+      <input type="email" id="accEmail" placeholder="E-Mail" autocomplete="email" style="display:block;margin:10px auto;padding:8px;width:260px;max-width:80%;">
+      <input type="password" id="accPassword" placeholder="Passwort (min. 6 Zeichen)" autocomplete="current-password" style="display:block;margin:10px auto;padding:8px;width:260px;max-width:80%;">
+      <div class="actions-row">
+        <button onclick="doRegister()">Registrieren</button>
+        <button class="ghost" onclick="doLogin()">Anmelden</button>
+      </div>
+      <p id="accountError" style="color:#ff8a8a; min-height:1.2em;"></p>
+    </div>
+    <div id="accountLoggedIn" class="hidden">
+      <p>Angemeldet als <strong id="accountEmailDisplay"></strong></p>
+      <p style="color:var(--muted);">Dein Fortschritt wird automatisch mit der Cloud synchronisiert.</p>
+      <div class="actions-row">
+        <button class="ghost" onclick="openAccountEdit()">Bearbeiten</button>
+        <button class="ghost" onclick="doLogout()">Abmelden</button>
+      </div>
+      <div id="accountEditBox" class="hidden" style="margin-top:14px;">
+        <input type="text" id="editUsername" placeholder="Benutzername" style="display:block;margin:8px auto;padding:8px;width:260px;max-width:80%;">
+        <input type="email" id="editEmail" placeholder="E-Mail" style="display:block;margin:8px auto;padding:8px;width:260px;max-width:80%;">
+        <input type="password" id="editPassword" placeholder="Neues Passwort (optional)" style="display:block;margin:8px auto;padding:8px;width:260px;max-width:80%;">
+        <div class="actions-row">
+          <button onclick="saveAccountEdits()">Speichern</button>
+          <button class="ghost" onclick="cancelAccountEdit()">Abbrechen</button>
+        </div>
+        <p id="accountEditError" style="color:#ff8a8a; min-height:1.2em;"></p>
+      </div>
+    </div>
+    <button class="ghost" onclick="closeSubMenu('accountScreen')" style="margin-top:20px;">Zurück zum Menü</button>
   </div>
 
   <!-- EFFEKTIVITÄTS-TABELLE -->
@@ -281,7 +322,7 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
     <div class="online-rounds" id="onlineRoundsInfo"></div>
     <div class="combat-top">
       <div class="combatant player">
-        <div class="name">Du</div>
+        <div class="name" id="oMyName">Du</div>
         <div class="hpbar"><div class="fill" id="oMyHpFill"></div></div>
         <div class="hpnum" id="oMyHpNum"></div>
         <div class="badges" id="oMyBadges"></div>
@@ -310,6 +351,21 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
       <button class="ghost" onclick="onlineLeaveMatch()">Marsch verlassen</button>
     </div>
     <div class="log" id="oLog"></div>
+
+    <!-- Ablehnungs-Anzeige, erscheint beim Ziel einer Troll-Anfrage -->
+    <div id="trollDeclinePrompt" class="hidden" style="position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:300; background:var(--panel); border:1px solid var(--gold); border-radius:8px; padding:14px 18px; box-shadow:0 6px 20px rgba(0,0,0,0.6); text-align:center; max-width:320px;">
+      <p style="margin:0 0 10px; color:var(--bone);">Dein Gegner möchte dich trollen!<br>Klicke OK, um abzulehnen.</p>
+      <button onclick="declineTroll()">OK, ablehnen</button>
+    </div>
+
+    <!-- Troll-Werkzeugkasten, erscheint bei der Person, die "troll" eingegeben hat, sobald die Zeit ohne Ablehnung abgelaufen ist -->
+    <div id="trollToolkit" class="hidden" style="position:fixed; bottom:70px; right:12px; z-index:250; background:var(--panel); border:1px solid var(--gold); border-radius:8px; padding:10px; box-shadow:0 6px 16px rgba(0,0,0,0.5); display:flex; flex-direction:column; gap:6px; width:190px;">
+      <div style="color:var(--gold); font-size:0.75rem; text-align:center;">😈 Troll-Werkzeuge</div>
+      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('removeBlock')">Schild wegnehmen</button>
+      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('addBlock')">Schild geben</button>
+      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('damage')">Schaden geben</button>
+      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('heal')">Heilung geben</button>
+    </div>
   </div>
 
   <!-- ONLINE: RUNDEN-/MATCH-ENDE -->
@@ -518,6 +574,8 @@ const CARD_LIBRARY = {
   bollwerk:   { name:'Bollwerk',   type:'skill',  cost:2, block:[13,17,21], special:true },
   gezeitenwall:{ name:'Gezeitenwall', type:'skill', cost:2, block:[10,13,16], heal:[4,6,null], healPercent:[null,null,0.5], special:true },
   weltenschlag:{ name:['Seifenblase','Seifenblase','Weltenschlag'], type:'attack', cost:3, dmg:[0,10,100], block:[5,10,100], special:true },
+  // Geheime PvP-exklusive Karte - existiert nur auf Stufe 3, wird über einen versteckten Klick in der Effektivitäts-Tabelle freigeschaltet
+  aschensegen: { name:'Aschensegen', type:'skill', cost:3, healPercent:[null,null,1], block:[null,null,100], special:true, onlyMaxLevel:true, pvpOnly:true },
 };
 const GENERIC_POOL = ['strike','defend','bash','twin','quickstep','focus','cleave','drain','ironskin'];
 const SPECIAL_POOL = ['vulkanhieb','sturmhieb','bollwerk','gezeitenwall','weltenschlag'];
@@ -530,6 +588,225 @@ let state = null;
 let deckIdCounter = 0;
 let bestScore = 0;
 let album = {}; // cardId -> höchste je gefundene/erreichte Stufe
+
+/* ---- Firebase: Konto & Cloud-Speicherung von Highscore/Album ---- */
+const firebaseConfig = {
+  apiKey: "AIzaSyBJovsm7c4KFVTEhTh3boRDsjMCopCj_2A",
+  authDomain: "aschenpfad.firebaseapp.com",
+  projectId: "aschenpfad",
+  storageBucket: "aschenpfad.firebasestorage.app",
+  messagingSenderId: "910593421428",
+  appId: "1:910593421428:web:527e8d50db5c95b6d06121"
+};
+firebase.initializeApp(firebaseConfig);
+const fbAuth = firebase.auth();
+const fbDb = firebase.firestore();
+let fbUser = null;
+
+function openAccountScreen(){
+  const errBox = document.getElementById('accountError');
+  if(errBox) errBox.textContent = '';
+  document.getElementById('menuScreen').classList.add('hidden');
+  document.getElementById('accountScreen').classList.remove('hidden');
+}
+
+function translateFirebaseError(err){
+  const map = {
+    'auth/email-already-in-use': 'Diese E-Mail wird bereits verwendet.',
+    'auth/invalid-email': 'Ungültige E-Mail-Adresse.',
+    'auth/weak-password': 'Passwort ist zu schwach (mind. 6 Zeichen).',
+    'auth/user-not-found': 'Kein Konto mit dieser E-Mail gefunden.',
+    'auth/wrong-password': 'Falsches Passwort.',
+    'auth/invalid-credential': 'E-Mail oder Passwort falsch.',
+    'auth/missing-password': 'Bitte ein Passwort eingeben.',
+  };
+  return map[err.code] || ('Fehler: ' + err.message);
+}
+
+function doRegister(){
+  const username = document.getElementById('accUsername').value.trim();
+  const email = document.getElementById('accEmail').value.trim();
+  const pw = document.getElementById('accPassword').value;
+  const errBox = document.getElementById('accountError');
+  errBox.textContent = '';
+  if(!username || username.length < 3){
+    errBox.textContent = 'Bitte einen Benutzernamen mit mind. 3 Zeichen eingeben.';
+    return;
+  }
+  if(!/^[A-Za-z0-9_äöüÄÖÜß -]+$/.test(username)){
+    errBox.textContent = 'Benutzername darf nur Buchstaben, Zahlen, - und _ enthalten.';
+    return;
+  }
+  if(!email || pw.length < 6){
+    errBox.textContent = 'Bitte gültige E-Mail und ein Passwort mit mind. 6 Zeichen eingeben.';
+    return;
+  }
+  const usernameKey = username.toLowerCase();
+  fbDb.collection('usernames').doc(usernameKey).get()
+    .then(usernameSnap=>{
+      if(usernameSnap.exists){
+        errBox.textContent = 'Dieser Benutzername ist schon vergeben.';
+        return null;
+      }
+      return fbAuth.createUserWithEmailAndPassword(email, pw).then(cred=>{
+        return cred.user.updateProfile({ displayName: username }).then(()=>{
+          return Promise.all([
+            fbDb.collection('users').doc(cred.user.uid).set({ username }, { merge:true }),
+            fbDb.collection('usernames').doc(usernameKey).set({ uid: cred.user.uid })
+          ]);
+        }).then(()=>{
+          fbUser = cred.user;
+          updateAccountUI();
+        });
+      });
+    })
+    .catch(err=>{ errBox.textContent = translateFirebaseError(err); });
+}
+
+function doLogin(){
+  const email = document.getElementById('accEmail').value.trim();
+  const pw = document.getElementById('accPassword').value;
+  const errBox = document.getElementById('accountError');
+  errBox.textContent = '';
+  fbAuth.signInWithEmailAndPassword(email, pw)
+    .catch(err=>{ errBox.textContent = translateFirebaseError(err); });
+}
+
+function doLogout(){
+  fbAuth.signOut();
+}
+
+function openAccountEdit(){
+  document.getElementById('editUsername').value = fbUser.displayName || '';
+  document.getElementById('editEmail').value = fbUser.email || '';
+  document.getElementById('editPassword').value = '';
+  document.getElementById('accountEditError').textContent = '';
+  document.getElementById('accountEditBox').classList.remove('hidden');
+}
+
+function cancelAccountEdit(){
+  document.getElementById('accountEditBox').classList.add('hidden');
+}
+
+async function saveAccountEdits(){
+  const errBox = document.getElementById('accountEditError');
+  errBox.textContent = '';
+  const newUsername = document.getElementById('editUsername').value.trim();
+  const newEmail = document.getElementById('editEmail').value.trim();
+  const newPassword = document.getElementById('editPassword').value;
+
+  if(!newUsername || newUsername.length < 3){
+    errBox.textContent = 'Benutzername muss mind. 3 Zeichen haben.'; return;
+  }
+  if(!/^[A-Za-z0-9_äöüÄÖÜß -]+$/.test(newUsername)){
+    errBox.textContent = 'Benutzername darf nur Buchstaben, Zahlen, - und _ enthalten.'; return;
+  }
+  if(!newEmail){
+    errBox.textContent = 'Bitte eine gültige E-Mail eingeben.'; return;
+  }
+  if(newPassword && newPassword.length < 6){
+    errBox.textContent = 'Neues Passwort muss mind. 6 Zeichen haben.'; return;
+  }
+
+  const oldUsername = fbUser.displayName || '';
+  const usernameChanged = newUsername.toLowerCase() !== oldUsername.toLowerCase();
+
+  try{
+    if(usernameChanged){
+      const newKey = newUsername.toLowerCase();
+      const snap = await fbDb.collection('usernames').doc(newKey).get();
+      if(snap.exists){
+        errBox.textContent = 'Dieser Benutzername ist schon vergeben.';
+        return;
+      }
+    }
+    if(newEmail !== fbUser.email){
+      await fbUser.updateEmail(newEmail);
+    }
+    if(newPassword){
+      await fbUser.updatePassword(newPassword);
+    }
+    if(usernameChanged){
+      const oldKey = oldUsername.toLowerCase();
+      const newKey = newUsername.toLowerCase();
+      await fbUser.updateProfile({ displayName: newUsername });
+      const ops = [
+        fbDb.collection('usernames').doc(newKey).set({ uid: fbUser.uid }),
+        fbDb.collection('users').doc(fbUser.uid).set({ username: newUsername }, { merge:true }),
+      ];
+      if(oldKey) ops.push(fbDb.collection('usernames').doc(oldKey).delete());
+      await Promise.all(ops);
+    }
+    updateAccountUI();
+    document.getElementById('accountEditBox').classList.add('hidden');
+  }catch(err){
+    if(err.code === 'auth/requires-recent-login'){
+      errBox.textContent = 'Diese Änderung erfordert eine erneute Anmeldung. Bitte melde dich ab, wieder an und versuche es erneut.';
+    } else {
+      errBox.textContent = translateFirebaseError(err);
+    }
+  }
+}
+
+function updateAccountUI(){
+  const btn = document.getElementById('accountBtn');
+  const loggedOutBox = document.getElementById('accountLoggedOut');
+  const loggedInBox = document.getElementById('accountLoggedIn');
+  if(fbUser){
+    const displayName = fbUser.displayName || fbUser.email;
+    const goldStyle = isDevName(fbUser.displayName) ? ' style="color:var(--gold);"' : '';
+    if(btn) btn.innerHTML = 'Konto: <span' + goldStyle + '>' + displayName + '</span>';
+    if(loggedOutBox) loggedOutBox.classList.add('hidden');
+    if(loggedInBox){
+      loggedInBox.classList.remove('hidden');
+      document.getElementById('accountEmailDisplay').innerHTML = '<span' + goldStyle + '>' + displayName + '</span>';
+    }
+  } else {
+    if(btn) btn.textContent = 'Konto';
+    if(loggedOutBox) loggedOutBox.classList.remove('hidden');
+    if(loggedInBox) loggedInBox.classList.add('hidden');
+  }
+}
+
+// Beim Anmelden: Cloud-Stand mit dem lokalen Stand zusammenführen (jeweils der bessere/vollständigere gewinnt),
+// danach beide Seiten synchron halten.
+async function pullCloudProgress(uid){
+  try{
+    const docRef = fbDb.collection('users').doc(uid);
+    const snap = await docRef.get();
+    if(snap.exists){
+      const data = snap.data();
+      if(typeof data.bestScore === 'number' && data.bestScore > bestScore){
+        bestScore = data.bestScore;
+      }
+      if(data.album){
+        Object.keys(data.album).forEach(id=>{
+          if(!album[id] || data.album[id] > album[id]) album[id] = data.album[id];
+        });
+      }
+      await saveHighscore();
+      await saveAlbum();
+      updateMenuPlayLabel();
+    }
+    await pushCloudProgress();
+  }catch(e){ console.error('Cloud-Fortschritt konnte nicht geladen werden', e); }
+}
+
+async function pushCloudProgress(){
+  if(!fbUser) return;
+  try{
+    await fbDb.collection('users').doc(fbUser.uid).set(
+      { bestScore, album, updatedAt: Date.now() },
+      { merge:true }
+    );
+  }catch(e){ console.error('Cloud-Fortschritt konnte nicht gespeichert werden', e); }
+}
+
+fbAuth.onAuthStateChanged(async (user)=>{
+  fbUser = user;
+  updateAccountUI();
+  if(user) await pullCloudProgress(user.uid);
+});
 
 /* ---- Speicher-Hilfsschicht: nutzt window.storage (Claude-Artefakt), fällt sonst auf localStorage zurück (eigenständiger Browser) ---- */
 async function storageGet(key){
@@ -579,9 +856,11 @@ async function loadPersisted(){
 }
 async function saveHighscore(){
   try{ await storageSet('aschenpfad_highscore', JSON.stringify({ bestScore })); }catch(e){}
+  pushCloudProgress();
 }
 async function saveAlbum(){
   try{ await storageSet('aschenpfad_album', JSON.stringify(album)); }catch(e){}
+  pushCloudProgress();
 }
 // Speichert den kompletten laufenden Spielstand, damit er nach Schließen des Tabs erhalten bleibt
 async function saveRunState(){
@@ -765,7 +1044,8 @@ function openCardDetail(id){
   document.getElementById('cardDetailTitle').textContent = topResolved.name;
   const grid = document.getElementById('cardDetailGrid');
   grid.innerHTML = '';
-  for(let lvl=1; lvl<=maxLvl; lvl++){
+  const startLvl = CARD_LIBRARY[id].onlyMaxLevel ? maxLvl : 1;
+  for(let lvl=startLvl; lvl<=maxLvl; lvl++){
     const resolved = resolveCard({ id, level: lvl, key:'detail_'+id+'_'+lvl });
     grid.appendChild(cardElement(resolved, null, false));
   }
@@ -818,7 +1098,7 @@ function openTypeChart(){
       <div class="n" style="color:var(--bone);">⚪ Neutral</div>
     </div>
     <div style="color:var(--ember-bright); font-size:1.1rem; padding:0 8px;">→</div>
-    <div class="info" style="text-align:center; flex:1;">
+    <div class="info" style="text-align:center; flex:1; cursor:pointer;" onclick="unlockPvpSecretCard()" title="">
       <div class="n" style="color:var(--bone);">alle Typen</div>
       <div class="l">wirkt überall etwas, aber schwächer als ein echter Vorteil</div>
     </div>
@@ -832,6 +1112,14 @@ function openTypeChart(){
 function closeSubMenu(id){
   document.getElementById(id).classList.add('hidden');
   document.getElementById('menuScreen').classList.remove('hidden');
+}
+
+function unlockPvpSecretCard(){
+  const alreadyUnlocked = !!album['aschensegen'];
+  registerCard('aschensegen', 3);
+  if(!alreadyUnlocked){
+    alert('Geheime Karte gefunden: Aschensegen!\nHeilt dich vollständig und gibt dir 100 Schild. Ab sofort im Album und im Online-Modus wählbar.');
+  }
 }
 
 function toggleCheatBox(){
@@ -1630,6 +1918,8 @@ function onlineSetupConnectionHandlers(conn){
     if(!data || !data.t) return;
     if(data.t === 'deck'){
       online.remoteDeckIds = data.deck;
+      online.remoteUsername = data.username || null;
+      online.remoteChaos = !!data.chaos;
       online.remoteReady = true;
       onlineMaybeStartMatch();
     } else if(data.t === 'start'){
@@ -1662,7 +1952,7 @@ function onlineHandleOpponentLeft(){
 function onlineTeardownConnection(){
   try{ if(online.conn) online.conn.close(); }catch(e){}
   try{ if(online.peer) online.peer.destroy(); }catch(e){}
-  online = { peer:null, conn:null, role:null, myDeckIds:[], localReady:false, remoteReady:false, remoteDeckIds:null, matchState:null };
+  online = { peer:null, conn:null, role:null, myDeckIds:[], localReady:false, remoteReady:false, remoteDeckIds:null, remoteUsername:null, localChaos:false, remoteChaos:false, matchState:null };
 }
 
 /* ---- Deck-Auswahl (9 Karten, keine Boss-/Legendär-Karten) ---- */
@@ -1676,14 +1966,17 @@ function onlineEnterDeckScreen(){
   online.matchState = null;
   document.getElementById('onlineDeckReadyBtn').disabled = true;
   document.getElementById('onlineDeckStatus').textContent = '';
+  document.getElementById('chaosModeCheckbox').checked = false;
   renderOnlineDeckPicker();
 }
 
 function renderOnlineDeckPicker(){
   const grid = document.getElementById('onlineDeckGrid');
   grid.innerHTML = '';
-  ALL_ONLINE_CARD_IDS.forEach(id=>{
-    const preview = resolveCard({ id, level:1, key:'picker_'+id });
+  const idsToShow = album['aschensegen'] ? [...ALL_ONLINE_CARD_IDS, 'aschensegen'] : ALL_ONLINE_CARD_IDS;
+  idsToShow.forEach(id=>{
+    const previewLevel = CARD_LIBRARY[id].onlyMaxLevel ? 3 : 1;
+    const preview = resolveCard({ id, level:previewLevel, key:'picker_'+id });
     const full = online.myDeckIds.length >= 9;
     grid.appendChild(cardElement(preview, ()=> onlinePickCard(id), full));
   });
@@ -1721,7 +2014,7 @@ function onlineConfirmDeck(){
   online.localReady = true;
   document.getElementById('onlineDeckReadyBtn').disabled = true;
   document.getElementById('onlineDeckStatus').textContent = 'Warte auf Gegner…';
-  online.conn.send({ t:'deck', deck: online.myDeckIds });
+  online.conn.send({ t:'deck', deck: online.myDeckIds, username: onlineGetMyName() });
   if(online.role === 'host') onlineMaybeStartMatch();
 }
 function onlineMaybeStartMatch(){
@@ -1743,8 +2036,8 @@ function onlineCardLevel(uses){ return Math.min(3, 1 + Math.floor((uses||0)/3));
 
 function onlineResolveInstance(player, instance){
   const deckEntry = player.deck.find(e=>e.key===instance.deckKey);
-  const level = onlineCardLevel(deckEntry ? deckEntry.uses : 0);
   const base = CARD_LIBRARY[instance.id];
+  const level = base.onlyMaxLevel ? 3 : onlineCardLevel(deckEntry ? deckEntry.uses : 0);
   const li = level-1;
   const resolvedName = Array.isArray(base.name) ? base.name[li] : base.name;
   const r = { id:instance.id, name:resolvedName, type:base.type, cost:base.cost, level, region: base.region||null, special:false, uid: instance.uid, deckKey: instance.deckKey };
@@ -1826,9 +2119,23 @@ function onlineApplyDamage(defender, dmg){
 }
 function onlineApplyAction(side, action, ms){
   if(!ms || ms.finished || ms.roundOver) return;
-  if(ms.turn !== side) return;
   const me = ms.players[side];
   const opp = ms.players[side==='host' ? 'guest' : 'host'];
+
+  if(action.type === 'troll'){
+    // Chaos-Modus: nur ausführbar, wenn beide Seiten zugestimmt haben; jederzeit nutzbar, unabhängig vom Zug.
+    if(!(online.localChaos && online.remoteChaos)) return;
+    if(opp.hand.length === 0) return;
+    const idx = Math.floor(Math.random()*opp.hand.length);
+    const pool = ALL_ONLINE_CARD_IDS.filter(cid=>cid!==opp.hand[idx].id);
+    const newId = pool[Math.floor(Math.random()*pool.length)];
+    opp.hand[idx].id = newId;
+    const newCard = onlineResolveInstance(opp, opp.hand[idx]);
+    ms.log = `😈 ${side==='host' ? 'Gastgeber' : 'Gast'} hat eine Handkarte des Gegners in "${newCard.name}" verwandelt!`;
+    return;
+  }
+
+  if(ms.turn !== side) return;
 
   if(action.type === 'play'){
     const idx = me.hand.findIndex(c=>c.uid===action.uid);
@@ -1896,6 +2203,14 @@ function onlinePlayCard(uid){
     online.conn.send({ t:'action', action:{ type:'play', uid } });
   }
 }
+function onlineTrollOpponent(){
+  if(!online.matchState || !(online.localChaos && online.remoteChaos)) return;
+  if(online.role === 'host'){
+    onlineHostProcess('host', { type:'troll' });
+  } else if(online.conn){
+    online.conn.send({ t:'action', action:{ type:'troll' } });
+  }
+}
 function onlineEndTurn(){
   if(!online.matchState || online.matchState.turn !== online.role) return;
   if(online.role === 'host'){
@@ -1953,6 +2268,26 @@ function onlineShowRoundEnd(ms){
     btn.classList.add('hidden');
   }
 }
+// Entwickler-Konten (per Benutzername, klein geschrieben) werden im PvP-Modus golden hervorgehoben.
+const DEV_USERNAMES = ['finn'];
+function isDevName(name){
+  return !!name && DEV_USERNAMES.includes(name.toLowerCase());
+}
+function onlineGetMyName(){
+  return (fbUser && fbUser.displayName) ? fbUser.displayName : 'Spieler';
+}
+function applyPlayerNameStyle(el, name, fallback){
+  const shown = name || fallback;
+  el.textContent = shown;
+  if(name && isDevName(name)){
+    el.style.color = 'var(--gold)';
+    el.title = 'Entwickler';
+  } else {
+    el.style.color = '';
+    el.title = '';
+  }
+}
+
 function onlineRenderCombat(ms){
   const me = ms.players[online.role];
   const oppSide = online.role==='host' ? 'guest' : 'host';
@@ -1965,7 +2300,8 @@ function onlineRenderCombat(ms){
   document.getElementById('oMyHpNum').textContent = `${me.hp} / ${me.maxHp}`;
   document.getElementById('oOppHpFill').style.width = Math.max(0, opp.hp/opp.maxHp*100)+'%';
   document.getElementById('oOppHpNum').textContent = `${opp.hp} / ${opp.maxHp}`;
-  document.getElementById('oOppName').textContent = oppSide==='host' ? 'Gastgeber' : 'Gast';
+  applyPlayerNameStyle(document.getElementById('oMyName'), onlineGetMyName(), 'Du');
+  applyPlayerNameStyle(document.getElementById('oOppName'), online.remoteUsername, oppSide==='host' ? 'Gastgeber' : 'Gast');
 
   const myBadges = document.getElementById('oMyBadges'); myBadges.innerHTML='';
   if(me.block>0) myBadges.innerHTML += `<span class="badge block">🛡 ${me.block}</span>`;
