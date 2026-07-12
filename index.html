@@ -351,21 +351,6 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
       <button class="ghost" onclick="onlineLeaveMatch()">Marsch verlassen</button>
     </div>
     <div class="log" id="oLog"></div>
-
-    <!-- Ablehnungs-Anzeige, erscheint beim Ziel einer Troll-Anfrage -->
-    <div id="trollDeclinePrompt" class="hidden" style="position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:300; background:var(--panel); border:1px solid var(--gold); border-radius:8px; padding:14px 18px; box-shadow:0 6px 20px rgba(0,0,0,0.6); text-align:center; max-width:320px;">
-      <p style="margin:0 0 10px; color:var(--bone);">Dein Gegner möchte dich trollen!<br>Klicke OK, um abzulehnen.</p>
-      <button onclick="declineTroll()">OK, ablehnen</button>
-    </div>
-
-    <!-- Troll-Werkzeugkasten, erscheint bei der Person, die "troll" eingegeben hat, sobald die Zeit ohne Ablehnung abgelaufen ist -->
-    <div id="trollToolkit" class="hidden" style="position:fixed; bottom:70px; right:12px; z-index:250; background:var(--panel); border:1px solid var(--gold); border-radius:8px; padding:10px; box-shadow:0 6px 16px rgba(0,0,0,0.5); display:flex; flex-direction:column; gap:6px; width:190px;">
-      <div style="color:var(--gold); font-size:0.75rem; text-align:center;">😈 Troll-Werkzeuge</div>
-      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('removeBlock')">Schild wegnehmen</button>
-      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('addBlock')">Schild geben</button>
-      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('damage')">Schaden geben</button>
-      <button class="ghost" style="font-size:0.72rem; padding:6px;" onclick="onlineTrollEffect('heal')">Heilung geben</button>
-    </div>
   </div>
 
   <!-- ONLINE: RUNDEN-/MATCH-ENDE -->
@@ -1919,7 +1904,6 @@ function onlineSetupConnectionHandlers(conn){
     if(data.t === 'deck'){
       online.remoteDeckIds = data.deck;
       online.remoteUsername = data.username || null;
-      online.remoteChaos = !!data.chaos;
       online.remoteReady = true;
       onlineMaybeStartMatch();
     } else if(data.t === 'start'){
@@ -1952,7 +1936,7 @@ function onlineHandleOpponentLeft(){
 function onlineTeardownConnection(){
   try{ if(online.conn) online.conn.close(); }catch(e){}
   try{ if(online.peer) online.peer.destroy(); }catch(e){}
-  online = { peer:null, conn:null, role:null, myDeckIds:[], localReady:false, remoteReady:false, remoteDeckIds:null, remoteUsername:null, localChaos:false, remoteChaos:false, matchState:null };
+  online = { peer:null, conn:null, role:null, myDeckIds:[], localReady:false, remoteReady:false, remoteDeckIds:null, remoteUsername:null, matchState:null };
 }
 
 /* ---- Deck-Auswahl (9 Karten, keine Boss-/Legendär-Karten) ---- */
@@ -1966,21 +1950,25 @@ function onlineEnterDeckScreen(){
   online.matchState = null;
   document.getElementById('onlineDeckReadyBtn').disabled = true;
   document.getElementById('onlineDeckStatus').textContent = '';
-  document.getElementById('chaosModeCheckbox').checked = false;
   renderOnlineDeckPicker();
 }
 
 function renderOnlineDeckPicker(){
   const grid = document.getElementById('onlineDeckGrid');
   grid.innerHTML = '';
-  const idsToShow = album['aschensegen'] ? [...ALL_ONLINE_CARD_IDS, 'aschensegen'] : ALL_ONLINE_CARD_IDS;
-  idsToShow.forEach(id=>{
-    const previewLevel = CARD_LIBRARY[id].onlyMaxLevel ? 3 : 1;
-    const preview = resolveCard({ id, level:previewLevel, key:'picker_'+id });
-    const full = online.myDeckIds.length >= 9;
-    grid.appendChild(cardElement(preview, ()=> onlinePickCard(id), full));
-  });
-  renderOnlineDeckSelected();
+  try{
+    const idsToShow = album['aschensegen'] ? [...ALL_ONLINE_CARD_IDS, 'aschensegen'] : ALL_ONLINE_CARD_IDS;
+    idsToShow.forEach(id=>{
+      const previewLevel = CARD_LIBRARY[id].onlyMaxLevel ? 3 : 1;
+      const preview = resolveCard({ id, level:previewLevel, key:'picker_'+id });
+      const full = online.myDeckIds.length >= 9;
+      grid.appendChild(cardElement(preview, ()=> onlinePickCard(id), full));
+    });
+    renderOnlineDeckSelected();
+  }catch(err){
+    console.error('Fehler beim Anzeigen der Kartenauswahl:', err);
+    grid.innerHTML = `<p style="color:#ff8a8a;">Fehler beim Laden der Karten: ${err.message}<br>(Details in der Browser-Konsole, F12)</p>`;
+  }
 }
 function onlinePickCard(id){
   if(online.myDeckIds.length >= 9) return;
@@ -2119,23 +2107,9 @@ function onlineApplyDamage(defender, dmg){
 }
 function onlineApplyAction(side, action, ms){
   if(!ms || ms.finished || ms.roundOver) return;
+  if(ms.turn !== side) return;
   const me = ms.players[side];
   const opp = ms.players[side==='host' ? 'guest' : 'host'];
-
-  if(action.type === 'troll'){
-    // Chaos-Modus: nur ausführbar, wenn beide Seiten zugestimmt haben; jederzeit nutzbar, unabhängig vom Zug.
-    if(!(online.localChaos && online.remoteChaos)) return;
-    if(opp.hand.length === 0) return;
-    const idx = Math.floor(Math.random()*opp.hand.length);
-    const pool = ALL_ONLINE_CARD_IDS.filter(cid=>cid!==opp.hand[idx].id);
-    const newId = pool[Math.floor(Math.random()*pool.length)];
-    opp.hand[idx].id = newId;
-    const newCard = onlineResolveInstance(opp, opp.hand[idx]);
-    ms.log = `😈 ${side==='host' ? 'Gastgeber' : 'Gast'} hat eine Handkarte des Gegners in "${newCard.name}" verwandelt!`;
-    return;
-  }
-
-  if(ms.turn !== side) return;
 
   if(action.type === 'play'){
     const idx = me.hand.findIndex(c=>c.uid===action.uid);
@@ -2201,14 +2175,6 @@ function onlinePlayCard(uid){
     onlineHostProcess('host', { type:'play', uid });
   } else if(online.conn){
     online.conn.send({ t:'action', action:{ type:'play', uid } });
-  }
-}
-function onlineTrollOpponent(){
-  if(!online.matchState || !(online.localChaos && online.remoteChaos)) return;
-  if(online.role === 'host'){
-    onlineHostProcess('host', { type:'troll' });
-  } else if(online.conn){
-    online.conn.send({ t:'action', action:{ type:'troll' } });
   }
 }
 function onlineEndTurn(){
