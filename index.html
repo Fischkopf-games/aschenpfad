@@ -258,7 +258,7 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
   <div class="header">
     <h1>ASCHENPFAD</h1>
     <div class="sub">ein Deckbau-Streifzug</div>
-    <div style="font-size:0.65rem; color:var(--muted); opacity:0.6; margin-top:4px;">Build v8</div>
+    <div style="font-size:0.65rem; color:var(--muted); opacity:0.6; margin-top:4px;">Build v11</div>
     <div class="region-label" id="regionLabel"></div>
   </div>
 
@@ -595,6 +595,7 @@ const CARD_LIBRARY = {
   cleave:    { name:'Wutstoß',       type:'attack', cost:2, dmg:[14,19,24] },
   drain:     { name:'Ascheklaue',    type:'attack', cost:1, dmg:[5,7,9], heal:[5,7,9] },
   ironskin:  { name:'Eisenhaut',     type:'skill',  cost:2, block:[9,13,17] },
+  counter:   { name:'Konter',        type:'attack', cost:1, dmg:[4,6,8], block:[4,6,8] },
   // Feuer
   brandklinge: { name:'Brandklinge', type:'attack', cost:1, dmg:[7,10,14], region:'feuer' },
   feuersturm:  { name:'Feuersturm',  type:'attack', cost:2, dmg:[10,14,18], vuln:[1,2,3], region:'feuer' },
@@ -640,7 +641,7 @@ const CARD_LIBRARY = {
   // Geheime PvP-exklusive Karte - existiert nur auf Stufe 3, wird über einen versteckten Klick in der Effektivitäts-Tabelle freigeschaltet
   aschensegen: { name:'Aschensegen', type:'skill', cost:3, healPercent:[null,null,1], block:[null,null,100], special:true, onlyMaxLevel:true, pvpOnly:true },
 };
-const GENERIC_POOL = ['strike','defend','bash','twin','quickstep','focus','cleave','drain','ironskin'];
+const GENERIC_POOL = ['strike','defend','bash','twin','quickstep','focus','cleave','drain','ironskin','counter'];
 const SPECIAL_POOL = ['vulkanhieb','sturmhieb','bollwerk','gezeitenwall','weltenschlag'];
 
 // kleineres Startdeck
@@ -1129,16 +1130,12 @@ function renderAlbum(){
     { label:'Legendäre', color:'var(--gold)',        match:id=> !!CARD_LIBRARY[id].special },
   ];
 
-  function chunkForCategory(label, ids){
+  function chunkForCategory(ids, rowSize = 4){
     const chunks = [];
     let i = 0;
-    if((label === 'Normal' || label === 'Legendäre') && ids.length > 0){
-      chunks.push(ids.slice(0, Math.min(5, ids.length)));
-      i = 5;
-    }
     while(i < ids.length){
-      chunks.push(ids.slice(i, i+4));
-      i += 4;
+      chunks.push(ids.slice(i, i+rowSize));
+      i += rowSize;
     }
     return chunks;
   }
@@ -1152,7 +1149,7 @@ function renderAlbum(){
     heading.style.cssText = `width:100%; text-align:center; margin:18px 0 6px; color:${cat.color}; font-size:1rem; letter-spacing:1px;`;
     grid.appendChild(heading);
 
-    const rows = chunkForCategory(cat.label, idsInCat);
+    const rows = chunkForCategory(idsInCat, cat.label === 'Legendäre' ? 3 : 4);
     rows.forEach(rowIds=>{
       const row = document.createElement('div');
       row.style.cssText = 'width:100%; display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-bottom:8px;';
@@ -1281,11 +1278,12 @@ function submitCheat(){
     feedback.textContent = 'Neuer Bestwert gesetzt: 8437891 Punkte.';
   } else if(code === 'weck'){
     captureSnapshot();
-    album = {};
+    album = Object.fromEntries([...new Set(STARTER_DECK_IDS)].map(id=>[id,1]));
+    starterSelection = [...STARTER_DECK_IDS];
     bestScore = 0;
     saveAlbum();
     saveHighscore();
-    feedback.textContent = 'Zurückgesetzt auf den Ursprungszustand.';
+    feedback.textContent = 'Fortschritt zurückgesetzt. Die Startkarten bleiben auf Stufe I im Album.';
   } else if(code === 'no cheating'){
     if(preCheatSnapshot){
       album = preCheatSnapshot.album;
