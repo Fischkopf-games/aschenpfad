@@ -252,6 +252,9 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
 .deck-picker-selected .chip button{ padding:0 6px; font-size:0.7rem; background:transparent; border:none; color:var(--muted); cursor:pointer; }
 .online-vs-row{ display:flex; justify-content:space-between; align-items:center; max-width:640px; margin:0 auto 14px; font-family:'Cinzel',serif; }
 .online-rounds{ text-align:center; color:var(--gold); font-size:0.85rem; letter-spacing:1px; margin-bottom:8px; }
+.online-command-row{ display:flex; justify-content:center; gap:8px; margin-top:14px; flex-wrap:wrap; }
+.online-command-input{ background:#17110f; border:1px solid var(--panel-edge); color:var(--bone); padding:9px 12px; border-radius:6px; width:180px; font-family:'Work Sans',sans-serif; }
+.online-command-input:focus{ outline:none; border-color:var(--ember-bright); }
 </style>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -433,6 +436,10 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
     <div class="actions-row">
       <button id="oEndTurnBtn" onclick="onlineEndTurn()">Zug beenden</button>
       <button class="ghost" onclick="onlineLeaveMatch()">Marsch verlassen</button>
+    </div>
+    <div class="online-command-row">
+      <input id="oCommandInput" class="online-command-input" maxlength="20" placeholder="Befehl eingeben" onkeydown="if(event.key==='Enter') onlineSubmitCommand()">
+      <button id="oCommandBtn" class="ghost" onclick="onlineSubmitCommand()">Ausführen</button>
     </div>
     <div class="log" id="oLog"></div>
   </div>
@@ -2215,6 +2222,7 @@ function onlineResetRoundState(p){
   p.energy = p.energyMax;
   p.hand = [];
   p.discardPile = [];
+  p.trollUsed = false;
   p.drawPile = shuffle(p.deck.map(entry=>({ deckKey:entry.key, id:entry.id, uid: entry.key+'_'+Math.random().toString(36).slice(2,7) })));
 }
 function onlineDrawCards(p, n){
@@ -2273,13 +2281,48 @@ function onlineApplyDamage(defender, dmg){
   defender.hp = Math.max(0, defender.hp - remaining);
   return remaining;
 }
+function onlineReplaceDeckCard(player, deckEntry, newId){
+  deckEntry.id = newId;
+  deckEntry.uses = 0;
+  [player.hand, player.drawPile, player.discardPile].forEach(pile=>{
+    pile.forEach(instance=>{
+      if(instance.deckKey === deckEntry.key) instance.id = newId;
+    });
+  });
+}
 function onlineApplyAction(side, action, ms){
   if(!ms || ms.finished || ms.roundOver) return;
   if(ms.turn !== side) return;
   const me = ms.players[side];
   const opp = ms.players[side==='host' ? 'guest' : 'host'];
 
-  if(action.type === 'play'){
+  if(action.type === 'command'){
+    const command = String(action.command || '').trim().toLowerCase();
+    if(command !== 'troll'){
+      ms.log = 'Unbekannter Befehl.';
+      return;
+    }
+    if(me.trollUsed){
+      ms.log = 'Troll wurde in dieser Runde bereits benutzt.';
+      return;
+    }
+    if(!opp.deck.length) return;
+
+    const target = opp.deck[Math.floor(Math.random()*opp.deck.length)];
+    const alternatives = ALL_ONLINE_CARD_IDS.filter(id=>id !== target.id);
+    const newId = alternatives[Math.floor(Math.random()*alternatives.length)];
+    const oldBase = CARD_LIBRARY[target.id];
+    const newBase = CARD_LIBRARY[newId];
+    const oldName = Array.isArray(oldBase.name) ? oldBase.name[0] : oldBase.name;
+    const newName = Array.isArray(newBase.name) ? newBase.name[0] : newBase.name;
+    onlineReplaceDeckCard(opp, target, newId);
+
+    const stolen = Math.min(1, Math.max(0, opp.energy));
+    opp.energy -= stolen;
+    me.energy += stolen;
+    me.trollUsed = true;
+    ms.log = `${side==='host' ? 'Gastgeber' : 'Gast'} trollt: ${oldName} wird zu ${newName}${stolen ? ' und 1 Energie wird gestohlen' : ''}.`;
+  } else if(action.type === 'play'){
     const idx = me.hand.findIndex(c=>c.uid===action.uid);
     if(idx===-1) return;
     const card = onlineResolveInstance(me, me.hand[idx]);
@@ -2351,6 +2394,17 @@ function onlineEndTurn(){
     onlineHostProcess('host', { type:'endTurn' });
   } else if(online.conn){
     online.conn.send({ t:'action', action:{ type:'endTurn' } });
+  }
+}
+function onlineSubmitCommand(){
+  const input = document.getElementById('oCommandInput');
+  const command = input.value.trim().toLowerCase();
+  if(!command || !online.matchState || online.matchState.turn !== online.role) return;
+  input.value = '';
+  if(online.role === 'host'){
+    onlineHostProcess('host', { type:'command', command });
+  } else if(online.conn){
+    online.conn.send({ t:'action', action:{ type:'command', command } });
   }
 }
 function onlineLeaveMatch(){
@@ -2462,6 +2516,12 @@ function onlineRenderCombat(ms){
     });
   }
   document.getElementById('oEndTurnBtn').disabled = !myTurn;
+  const commandInput = document.getElementById('oCommandInput');
+  const commandBtn = document.getElementById('oCommandBtn');
+  const commandDisabled = !myTurn || !!me.trollUsed;
+  commandInput.disabled = commandDisabled;
+  commandBtn.disabled = commandDisabled;
+  commandInput.placeholder = me.trollUsed ? 'Troll bereits benutzt' : 'Befehl eingeben';
   document.getElementById('oLog').textContent = ms.log || '';
 }
 
