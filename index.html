@@ -19,6 +19,7 @@
   --danger:#c0392b;
   --shield:#5c7a8a;
   --gold:#d9b25c;
+  --neutral-card:#aebbc5;
   --region-color:#e0692f;
 }
 *{box-sizing:border-box;}
@@ -123,6 +124,11 @@ h1,h2,h3{ font-family:'Cinzel', serif; margin:0; }
 .card.special{
   border-color:color-mix(in srgb, var(--gold) 70%, var(--panel-edge));
   box-shadow:0 7px 18px rgba(0,0,0,0.38), 0 0 15px rgba(217,178,92,0.12), inset 0 0 0 1px rgba(217,178,92,0.22);
+}
+.card.neutral{
+  background:
+    radial-gradient(circle at 50% 0%, rgba(174,187,197,0.16), transparent 48%),
+    linear-gradient(155deg,#252626 0%,#191b1c 48%,#111314 100%);
 }
 .card .cost{
   position:absolute; top:7px; left:7px; width:26px; height:26px; border-radius:50%;
@@ -258,7 +264,7 @@ button:disabled{ opacity:0.4; cursor:not-allowed; transform:none; }
   <div class="header">
     <h1>ASCHENPFAD</h1>
     <div class="sub">ein Deckbau-Streifzug</div>
-    <div style="font-size:0.65rem; color:var(--muted); opacity:0.6; margin-top:4px;">Build v11</div>
+    <div style="font-size:0.65rem; color:var(--muted); opacity:0.6; margin-top:4px;">Build v12</div>
     <div class="region-label" id="regionLabel"></div>
   </div>
 
@@ -1360,9 +1366,11 @@ function newnessTag(cid){
 
 function cardElement(resolved, onClick, disabled, newTag){
   const div = document.createElement('div');
-  div.className = `card ${resolved.type}` + (disabled ? ' disabled' : '') + (resolved.special ? ' special' : '');
+  const isNeutral = !resolved.region && !resolved.special;
+  div.className = `card ${resolved.type}` + (disabled ? ' disabled' : '') + (resolved.special ? ' special' : '') + (isNeutral ? ' neutral' : '');
   const col = regionColor(resolved.region);
   if(col) div.style.setProperty('--cardcolor', col);
+  else if(isNeutral) div.style.setProperty('--cardcolor', 'var(--neutral-card)');
   div.innerHTML = `
     ${newTag ? `<div class="newtag ${newTag}">NEU</div>` : ''}
     <div class="cost">${resolved.cost}</div>
@@ -1370,6 +1378,7 @@ function cardElement(resolved, onClick, disabled, newTag){
     <div class="cname">${resolved.name}</div>
     <div class="cdesc">${resolved.desc}</div>
     ${resolved.region ? `<div class="region-tag">${regionIcon(resolved.region)} ${resolved.region}</div>` : ''}
+    ${isNeutral ? `<div class="region-tag">● Standard</div>` : ''}
     ${resolved.special ? `<div class="region-tag" style="color:var(--gold);">Boss-Karte</div>` : ''}
   `;
   if(onClick) div.onclick = onClick;
